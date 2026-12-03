@@ -4,7 +4,7 @@
 [tools]
 go = "latest"
 node = "26"
-"go:github.com/wailsapp/wails/v2/cmd/wails" = "v2.11.0"
+"go:github.com/wailsapp/wails/v2/cmd/wails" = "v2.17.1"
 
 [env]
 GO111MODULE = "on"

@@ -2,7 +2,7 @@
 # Automated dependency management, testing, and building
 
 .DEFAULT_GOAL := help
-.PHONY: help deps setup dev build build-tui build-frontend generate test functional-test test-coverage lint clean clean-dist run serve \
+.PHONY: help deps setup dev build build-tui build-frontend generate test functional-test test-coverage lint scan grype clean clean-dist run serve \
         install install-user uninstall \
         appimage package-appimage snap package-snap deb package-deb pacman package-pacman aur rpm package-rpm \
         chocolatey choco package-chocolatey package-choco brew homebrew package-brew \
@@ -37,6 +37,8 @@ BIN_DIR     := build/bin
 DIST_DIR    := build/dist
 STAGING_DIR := build/staging
 BINARY      := $(BIN_DIR)/$(APP_NAME)
+
+GRYPE_BIN   := $(shell command -v grype 2> /dev/null || echo "$$HOME/.local/bin/grype")
 
 # Color definitions
 CYAN   := \033[36m
@@ -127,6 +129,17 @@ lint: ## Run static analysis and linting on Go and TypeScript code
 	@printf "$(BOLD)$(BLUE)==> Typechecking Vue 3 code (vue-tsc)...$(RESET)\n"
 	@cd frontend && npx vue-tsc --noEmit
 	@printf "$(BOLD)$(GREEN)✔ Linting and typechecks passed.$(RESET)\n"
+
+grype: scan
+
+scan: ## Scan project dependencies and binaries for CVEs with Grype
+	@if [ ! -x "$(GRYPE_BIN)" ]; then \
+		printf "$(BOLD)$(BLUE)==> Installing grype to $$HOME/.local/bin...$(RESET)\n"; \
+		mkdir -p "$$HOME/.local/bin"; \
+		curl -sSfL https://get.anchore.io/grype | sh -s -- -b "$$HOME/.local/bin"; \
+	fi
+	@printf "$(BOLD)$(BLUE)==> Scanning project for CVEs with Grype...$(RESET)\n"
+	@$(GRYPE_BIN) dir:. --sort-by severity
 
 run: ## Run the built production application binary
 	@if [ -f build/bin/newscid ]; then \
