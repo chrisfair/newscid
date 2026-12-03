@@ -140,6 +140,8 @@ scan: ## Scan project dependencies and binaries for CVEs with Grype
 	fi
 	@printf "$(BOLD)$(BLUE)==> Scanning project for CVEs with Grype...$(RESET)\n"
 	@$(GRYPE_BIN) dir:. --sort-by severity
+	@printf "$(BOLD)$(BLUE)==> Auditing frontend production dependencies...$(RESET)\n"
+	@cd frontend && npm audit --omit=dev
 
 run: ## Run the built production application binary
 	@if [ -f build/bin/newscid ]; then \
