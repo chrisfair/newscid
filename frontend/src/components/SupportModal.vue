@@ -358,7 +358,7 @@ async function handleDismiss() {
             <ExternalLink class="w-3.5 h-3.5 opacity-80" />
           </button>
           <p class="text-[10px] text-zinc-400 text-center mt-2">
-            Need help or have a question? Email <a href="mailto:fair-computing-support@googlegroups.com" class="text-sky-400 hover:underline">fair-computing-support@googlegroups.com</a>.
+            Need help or have a question? Email <a href="mailto:support@bughouse-online.com" class="text-sky-400 hover:underline">support@bughouse-online.com</a>.
           </p>
         </div>
 
