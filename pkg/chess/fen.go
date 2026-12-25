@@ -251,3 +251,14 @@ func pieceFromChar(ch rune) Piece {
 		return Empty
 	}
 }
+
+// CoreFEN strips the halfmove clock, fullmove number, and ephemeral en-passant
+// square, returning the first three space-separated fields for position matching.
+func CoreFEN(fen string) string {
+	trimmed := strings.TrimSpace(fen)
+	parts := strings.Fields(trimmed)
+	if len(parts) >= 3 {
+		return parts[0] + " " + parts[1] + " " + parts[2]
+	}
+	return trimmed
+}

@@ -369,23 +369,8 @@ func DefaultPersonaDirectory() string {
 
 // DefaultPersonaDatabasePath returns the default .si4 base path for a persona by display name.
 func DefaultPersonaDatabasePath(displayName string) string {
-	slug := sanitizeFileName(displayName)
-	if slug == "" {
-		slug = "persona"
-	}
+	slug := fileformat.SanitizeFileName(displayName, "persona")
 	return filepath.Join(DefaultPersonaDirectory(), slug)
-}
-
-func sanitizeFileName(name string) string {
-	var sb strings.Builder
-	for _, r := range name {
-		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '-' {
-			sb.WriteRune(r)
-		} else if r == ' ' {
-			sb.WriteRune('_')
-		}
-	}
-	return sb.String()
 }
 
 // EnsurePersonaDatabase guarantees that a dedicated SCID database exists on disk for the persona.

@@ -39,4 +39,8 @@ func TestFileFormatConstantsAndHelpers(t *testing.T) {
 	assert.True(t, IsPolyglotBookPath("Performance.BIN"))
 	assert.True(t, IsJSONPath("preferences.JSON"))
 	assert.True(t, HasExtension("archive.7z", Ext7z))
+
+	assert.Equal(t, "focused_subdb", SanitizeFileName("   !!!   ", "focused_subdb"))
+	assert.Equal(t, "Fischer_Najdorf_1970", SanitizeFileName("Fischer: Najdorf (1970)!", "focused_subdb"))
+	assert.Equal(t, "persona", SanitizeFileName("---", "persona"))
 }

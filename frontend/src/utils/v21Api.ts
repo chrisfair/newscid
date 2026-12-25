@@ -1,5 +1,6 @@
 // Typed bridge to NewScid v2.1 Go bindings:
 // Material & Pawn-Structure Search, Endgame Sparring Trainer, and Lichess Study Importer.
+import { getWailsApp } from './wailsApp'
 
 export type MaterialPattern =
   | 'any'
@@ -96,10 +97,6 @@ export interface LichessStudyImportResult {
   chapters: StudyChapterSummary[]
 }
 
-function getApp(): any {
-  return (window as any)?.go?.main?.App
-}
-
 export function defaultPieceFilter(): PieceCountFilter {
   return {
     minQ: -1, maxQ: -1,
@@ -111,13 +108,13 @@ export function defaultPieceFilter(): PieceCountFilter {
 }
 
 export async function searchMaterialAndStructure(q: MaterialSearchQuery): Promise<MaterialSearchHit[]> {
-  const app = getApp()
+  const app = getWailsApp()
   if (!app?.SearchMaterialAndStructure) return []
   return await app.SearchMaterialAndStructure(q)
 }
 
 export async function getEndgameDrills(category = 'all'): Promise<EndgameDrill[]> {
-  const app = getApp()
+  const app = getWailsApp()
   if (!app?.GetEndgameDrills) return []
   return await app.GetEndgameDrills(category)
 }
@@ -128,7 +125,7 @@ export async function evaluateEndgameMove(
   userSide: string,
   useTablebase = true
 ): Promise<EndgameEvalFeedback | null> {
-  const app = getApp()
+  const app = getWailsApp()
   if (!app?.EvaluateEndgameMove) return null
   return await app.EvaluateEndgameMove(fen, objective, userSide, useTablebase)
 }
@@ -138,7 +135,7 @@ export async function importLichessStudy(
   token: string,
   importIntoDB: boolean
 ): Promise<LichessStudyImportResult> {
-  const app = getApp()
+  const app = getWailsApp()
   if (!app?.ImportLichessStudy) {
     throw new Error('Lichess Study importer requires the NewScid backend')
   }

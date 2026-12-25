@@ -7,7 +7,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"unicode"
 
 	"newscid/pkg/chess"
 	"newscid/pkg/fileformat"
@@ -131,23 +130,7 @@ type SubDatabaseResult struct {
 }
 
 func sanitizeFileName(name string) string {
-	trimmed := strings.TrimSpace(name)
-	var sb strings.Builder
-	lastUnderscore := false
-	for _, r := range trimmed {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-' {
-			sb.WriteRune(r)
-			lastUnderscore = false
-		} else if !lastUnderscore {
-			sb.WriteByte('_')
-			lastUnderscore = true
-		}
-	}
-	res := strings.Trim(sb.String(), "_-")
-	if res == "" {
-		return "focused_subdb"
-	}
-	return res
+	return fileformat.SanitizeFileName(name, "focused_subdb")
 }
 
 func normalizeOpeningMoves(rawMoves []string) []string {

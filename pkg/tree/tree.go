@@ -3,7 +3,6 @@ package tree
 import (
 	"runtime"
 	"sort"
-	"strings"
 	"sync"
 
 	"newscid/pkg/chess"
@@ -266,10 +265,6 @@ func SearchPositionInGames(fen string, games []*chess.Game) []int {
 
 // coreFEN strips the halfmove clock, fullmove number, and ephemeral en-passant square for robust position matching.
 func coreFEN(fen string) string {
-	parts := strings.Fields(strings.TrimSpace(fen))
-	if len(parts) >= 3 {
-		return parts[0] + " " + parts[1] + " " + parts[2]
-	}
-	return fen
+	return chess.CoreFEN(fen)
 }
 

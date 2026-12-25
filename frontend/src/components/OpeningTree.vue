@@ -32,6 +32,7 @@ const props = defineProps<{
   ecoCode?: string
   openingName?: string
   focusBookPath?: string
+  inModal?: boolean
   discoveredDatabases?: Array<{ name: string; basePath: string; numGames: number; category?: string }>
 }>()
 
@@ -138,7 +139,10 @@ function formatBookName(path: string) {
 </script>
 
 <template>
-  <div class="opening-tree flex flex-col h-full bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden shadow-lg select-none">
+  <div
+    class="opening-tree flex flex-col h-full bg-zinc-900 overflow-hidden select-none"
+    :class="inModal ? 'rounded-none border-0 shadow-none' : 'border border-zinc-800 rounded-xl shadow-lg'"
+  >
     <!-- Header with DB / Polyglot Book Tab Selector & Window Pop-out -->
     <div class="tree-header flex items-center justify-between p-2 bg-zinc-950 border-b border-zinc-800">
       <div class="flex items-center gap-1.5">
@@ -207,6 +211,7 @@ function formatBookName(path: string) {
 
         <!-- Pop out dedicated window -->
         <button
+          v-if="!inModal"
           class="p-1 rounded-lg text-emerald-400 hover:text-emerald-300 hover:bg-zinc-800 transition-colors cursor-pointer ml-1"
           title="Open Dedicated Opening Tree Window (F3)"
           @click="emit('popOutWindow')"

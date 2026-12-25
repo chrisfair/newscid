@@ -3,6 +3,7 @@ package fileformat
 import (
 	"path/filepath"
 	"strings"
+	"unicode"
 )
 
 // Canonical chess database, book, tablebase, export, and archive file extensions.
@@ -197,4 +198,27 @@ func IsJSONPath(path string) bool {
 // HasExtension reports whether path ends with the given extension (case-insensitive).
 func HasExtension(path, ext string) bool {
 	return strings.EqualFold(filepath.Ext(strings.TrimSpace(path)), ext)
+}
+
+// SanitizeFileName normalizes an arbitrary display or database name into a safe
+// filesystem slug, collapsing non-alphanumeric runs to single underscores and
+// returning fallback when the resulting slug is empty.
+func SanitizeFileName(name, fallback string) string {
+	trimmed := strings.TrimSpace(name)
+	var sb strings.Builder
+	lastUnderscore := false
+	for _, r := range trimmed {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-' {
+			sb.WriteRune(r)
+			lastUnderscore = false
+		} else if !lastUnderscore {
+			sb.WriteByte('_')
+			lastUnderscore = true
+		}
+	}
+	res := strings.Trim(sb.String(), "_-")
+	if res == "" {
+		return fallback
+	}
+	return res
 }

@@ -267,24 +267,7 @@ func isMoveMastered(rm RepertoireMove) bool {
 
 // CoreFEN strips clock, fullmove count, and ephemeral en-passant for reliable position lookup.
 func CoreFEN(fen string) string {
-	start := 0
-	for start < len(fen) && fen[start] == ' ' {
-		start++
-	}
-	end := len(fen)
-	for end > start && fen[end-1] == ' ' {
-		end--
-	}
-	spaces := 0
-	for i := start; i < end; i++ {
-		if fen[i] == ' ' {
-			spaces++
-			if spaces == 3 {
-				return fen[start:i]
-			}
-		}
-	}
-	return fen[start:end]
+	return chess.CoreFEN(fen)
 }
 
 // ListRepertoires returns summary metadata of all repertoires.

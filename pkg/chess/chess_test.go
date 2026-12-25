@@ -336,3 +336,12 @@ func TestPGNMultiGameAndCustomFEN(t *testing.T) {
 	assert.Contains(t, exported, "[Annotator \"Tester\"]")
 	assert.Contains(t, exported, "(1... e5 2. Nf3)")
 }
+
+func TestCoreFEN(t *testing.T) {
+	assert.Equal(t,
+		"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq",
+		chess.CoreFEN("  "+chess.StartingFEN+"  "),
+	)
+	assert.Equal(t, "short fen", chess.CoreFEN("  short fen  "))
+	assert.Equal(t, "", chess.CoreFEN("   "))
+}
