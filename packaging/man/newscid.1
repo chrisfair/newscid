@@ -1,4 +1,4 @@
-.TH NEWSCID 1 "October 2026" "NewScid 2.2.4" "User Commands"
+.TH NEWSCID 1 "December 2026" "NewScid 2.2.5" "User Commands"
 .SH NAME
 newscid \- Modern Chess Workstation and .si4 Information Database
 .br
@@ -42,6 +42,9 @@ Output version, git commit, build date, and runtime architecture, then exit.
 .TP
 .BR tui ", " \-\-tui ", " \-\-kitty ", " \-\-sixel
 Launch the interactive terminal workstation in the current terminal using the Kitty Graphics Protocol or DEC Sixel pixel graphics (with a 24-bit TrueColor Unicode fallback).
+.TP
+.BR serve " [\fB\-host\fR \fIADDR\fR] [\fB\-port\fR \fIPORT\fR] [\fB\-data\-dir\fR \fIPATH\fR]"
+Run NewScid as a standalone HTTP/SSE server for browser or mobile clients. Defaults to binding \fB127.0.0.1:8080\fR.
 .TP
 .BR \-\-db " \fIPATH\fR"
 Open the specified database (\fB.si4\fR or \fB.pgn\fR) upon startup.

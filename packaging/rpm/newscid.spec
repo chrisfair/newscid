@@ -1,5 +1,5 @@
 Name:           newscid
-Version:        2.2.4
+Version:        2.2.5
 Release:        1%{?dist}
 Summary:        Chess Information Database (Scid v4 compatible)
 

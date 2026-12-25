@@ -19,7 +19,7 @@ APP_ARCH     ?= amd64
 APP_DESC     ?= Modern Chess Information Database (Scid vs. PC Rewrite)
 APP_AUTHOR   ?= Christopher Patrick Fair
 APP_EMAIL    ?= christopherpatrickfair@gmail.com
-APP_URL      ?= https://gitlab.com/bughouse1/newscid
+APP_URL      ?= https://github.com/chrisfair/newscid
 
 # Standard installation paths
 PREFIX       ?= /usr/local

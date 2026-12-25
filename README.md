@@ -83,12 +83,12 @@ Linux release tarballs are signed with PGP key `7225 8688 D0C7 4A46 0621  B38B 0
 
 ```bash
 gpg --keyserver hkps://keyserver.ubuntu.com --recv-keys 72258688D0C74A460621B38B0EBAF09296D92C11
-gpg --verify newscid-2.1.1-linux-x86_64.tar.gz.asc newscid-2.1.1-linux-x86_64.tar.gz
+gpg --verify newscid-<version>-linux-x86_64.tar.gz.asc newscid-<version>-linux-x86_64.tar.gz
 ```
 
 ### Building from Source
 
-Requires Go 1.24+, Node.js 20+, GTK3, and WebKit2GTK (`webkit2gtk-4.1` on Arch/Fedora, `libwebkit2gtk-4.1-dev` on Debian/Ubuntu).
+Requires Go 1.27+, Node.js 20+, GTK3, and WebKit2GTK (`webkit2gtk-4.1` on Arch/Fedora, `libwebkit2gtk-4.1-dev` on Debian/Ubuntu).
 
 ```bash
 cd frontend && npm install && npm run build && cd ..
@@ -108,14 +108,25 @@ sudo pacman -U build/dist/newscid-*-x86_64.pkg.tar.*
 
 Packaging scripts for `.deb`, `.rpm`, AppImage, Flatpak, and Snap are in `packaging/scripts/`.
 
+To run in standalone web / mobile server mode (serving the built UI over HTTP/SSE):
+
+```bash
+make serve
+# or directly:
+./build/bin/newscid serve --host 127.0.0.1 --port 8080 --data-dir ~/.local/share/newscid
+```
+
 ---
 
-## Testing
+## Testing & Security Scans
 
 ```bash
 go test -v -race ./pkg/...
 cd frontend && npm test -- --run
+make scan
 ```
+
+`make scan` runs `govulncheck` (if installed), Grype against the repository, and `npm audit --omit=dev` against frontend production dependencies.
 
 ---
 
@@ -128,6 +139,8 @@ cd frontend && npm test -- --run
 | `F3` | Opening Tree & Polyglot book explorer |
 | `F6` | ECO opening browser |
 | `F7` | Tournament crosstables & standings |
+| `F10` | Toggle dark / light theme |
+| `Esc` | Close active modal dialog |
 | `Ctrl+1` .. `Ctrl+4` | Switch workspace (Database, Analysis, Training, Prep) |
 | `Ctrl+K` | Command palette |
 | `Ctrl+,` | Preferences & multi-screen panel setup |
