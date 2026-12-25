@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	neturl "net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -607,17 +608,50 @@ func dispatchHyprlandWorkspace(pid int, workspace string, silent bool) {
 	_ = exec.Command(hyprctl, "dispatch", action, target).Run()
 }
 
+func validatePortalURL(raw string) (string, error) {
+	u, err := neturl.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return "", fmt.Errorf("invalid portal URL: %w", err)
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return "", fmt.Errorf("unsupported portal URL scheme %q (only http/https allowed)", u.Scheme)
+	}
+	if u.Host == "" {
+		return "", fmt.Errorf("portal URL missing host")
+	}
+	return u.String(), nil
+}
+
+func sanitizePlatformSlug(raw string) string {
+	var sb strings.Builder
+	for _, r := range strings.ToLower(strings.TrimSpace(raw)) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			sb.WriteRune(r)
+		}
+	}
+	if sb.Len() == 0 {
+		return "lichess"
+	}
+	return sb.String()
+}
+
 // LaunchPortalWindow opens a dedicated window right into Lichess.org or Chess.com (suitable for Hyprland multi-screen).
 func (a *App) LaunchPortalWindow(platform string, targetURL string, mode string) error {
-	plat := strings.ToLower(strings.TrimSpace(platform))
+	plat := sanitizePlatformSlug(platform)
 	url := strings.TrimSpace(targetURL)
 	if url == "" {
-		if plat == "chesscom" || plat == "chess.com" {
+		if plat == "chesscom" {
 			url = "https://www.chess.com/play/online"
 		} else {
 			url = "https://lichess.org"
 		}
 	}
+	validatedURL, err := validatePortalURL(url)
+	if err != nil {
+		return err
+	}
+	url = validatedURL
 
 	prefs, _ := a.GetAppPreferences()
 	if mode == "" {
@@ -707,7 +741,7 @@ func (a *App) PublishWorkspaceState(state SharedWorkspaceState) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(workspaceSyncFilePath(), data, 0o644)
+	return os.WriteFile(workspaceSyncFilePath(), data, 0o600)
 }
 
 // GetSharedWorkspaceState reads the shared workspace state for multi-screen synchronization.

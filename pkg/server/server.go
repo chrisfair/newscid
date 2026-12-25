@@ -163,6 +163,9 @@ func (s *Server) spaHandler(assetsFS fs.FS) http.Handler {
 
 func (s *Server) corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS, PUT, DELETE")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With")
@@ -193,6 +196,7 @@ func (s *Server) handleRPC(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	r.Body = http.MaxBytesReader(w, r.Body, 16<<20)
 	var req RPCRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		w.Header().Set("Content-Type", "application/json")
@@ -280,6 +284,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 100 MB max file upload
+	r.Body = http.MaxBytesReader(w, r.Body, 100<<20)
 	if err := r.ParseMultipartForm(100 << 20); err != nil {
 		http.Error(w, "File too large or invalid multipart form", http.StatusBadRequest)
 		return
@@ -292,11 +297,20 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	destDir := filepath.Join(s.config.DataDir, "uploads")
-	_ = os.MkdirAll(destDir, 0755)
-	destPath := filepath.Join(destDir, filepath.Base(header.Filename))
+	cleanName := filepath.Base(strings.TrimSpace(header.Filename))
+	if cleanName == "" || cleanName == "." || cleanName == ".." {
+		http.Error(w, "Invalid upload filename", http.StatusBadRequest)
+		return
+	}
 
-	out, err := os.Create(destPath)
+	destDir := filepath.Join(s.config.DataDir, "uploads")
+	if err := os.MkdirAll(destDir, 0o700); err != nil {
+		http.Error(w, fmt.Sprintf("Failed to prepare upload directory: %v", err), http.StatusInternalServerError)
+		return
+	}
+	destPath := filepath.Join(destDir, cleanName)
+
+	out, err := os.OpenFile(destPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Failed to save file: %v", err), http.StatusInternalServerError)
 		return
@@ -313,7 +327,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":  true,
 		"filePath": destPath,
-		"fileName": header.Filename,
+		"fileName": cleanName,
 		"size":     written,
 	})
 }

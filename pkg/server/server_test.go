@@ -344,5 +344,52 @@ func TestServerSSEAndEdgeCases(t *testing.T) {
 	}
 }
 
+func TestServerSecurityHardening(t *testing.T) {
+	srv := New(ServerConfig{DataDir: t.TempDir()}, &mockDispatcher{})
+
+	// Security headers present on responses
+	req := httptest.NewRequest(http.MethodGet, "/api/health", nil)
+	w := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(w, req)
+	if got := w.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Errorf("expected X-Content-Type-Options=nosniff, got %q", got)
+	}
+	if got := w.Header().Get("X-Frame-Options"); got != "SAMEORIGIN" {
+		t.Errorf("expected X-Frame-Options=SAMEORIGIN, got %q", got)
+	}
+	if got := w.Header().Get("Referrer-Policy"); got != "no-referrer" {
+		t.Errorf("expected Referrer-Policy=no-referrer, got %q", got)
+	}
+
+	// Oversized RPC body rejected with 400
+	bigBody := bytes.Repeat([]byte("a"), (16<<20)+16)
+	reqBig := httptest.NewRequest(http.MethodPost, "/api/rpc", bytes.NewReader(bigBody))
+	wBig := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(wBig, reqBig)
+	if wBig.Code != http.StatusBadRequest {
+		t.Errorf("expected 400 for oversized RPC body, got %d", wBig.Code)
+	}
+
+	// Traversal/dot upload filenames rejected with 400
+	for _, badName := range []string{"..", "."} {
+		var buf bytes.Buffer
+		mw := multipart.NewWriter(&buf)
+		fw, err := mw.CreateFormFile("file", badName)
+		if err != nil {
+			t.Fatalf("CreateFormFile(%q): %v", badName, err)
+		}
+		_, _ = fw.Write([]byte("1. e4 e5"))
+		_ = mw.Close()
+
+		reqUp := httptest.NewRequest(http.MethodPost, "/api/upload", &buf)
+		reqUp.Header.Set("Content-Type", mw.FormDataContentType())
+		wUp := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(wUp, reqUp)
+		if wUp.Code != http.StatusBadRequest {
+			t.Errorf("expected 400 for invalid upload filename %q, got %d", badName, wUp.Code)
+		}
+	}
+}
+
 
 

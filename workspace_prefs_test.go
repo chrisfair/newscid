@@ -531,6 +531,40 @@ func TestUserProfileSetupWizardAndPersonaBooks(t *testing.T) {
 	}
 }
 
+func TestValidatePortalURL(t *testing.T) {
+	valid := []string{
+		"https://lichess.org",
+		"https://www.chess.com/play/online",
+		"http://localhost:8080/portal",
+	}
+	for _, u := range valid {
+		got, err := validatePortalURL(u)
+		if err != nil || got != u {
+			t.Errorf("validatePortalURL(%q) = (%q, %v), want valid", u, got, err)
+		}
+	}
+
+	invalid := []string{
+		"file:///etc/passwd",
+		"javascript:alert(1)",
+		"--proxy-server=http://evil.example",
+		"https://",
+		"",
+	}
+	for _, u := range invalid {
+		if _, err := validatePortalURL(u); err == nil {
+			t.Errorf("validatePortalURL(%q) expected error, got nil", u)
+		}
+	}
+
+	if got := sanitizePlatformSlug("chess.com --bad"); got != "chesscombad" {
+		t.Errorf("sanitizePlatformSlug unexpected: %q", got)
+	}
+	if got := sanitizePlatformSlug("!!!"); got != "lichess" {
+		t.Errorf("sanitizePlatformSlug empty fallback unexpected: %q", got)
+	}
+}
+
 
 
 

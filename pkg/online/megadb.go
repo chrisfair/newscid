@@ -988,12 +988,17 @@ func extract7zNativeSI4(sevenZipPath string, destDir string) (string, error) {
 	}
 	defer sz.Close()
 
+	const maxExtractedFileBytes = 4 << 30 // 4 GiB per extracted database component
+
 	var si4BasePath string
 	for _, f := range sz.File {
 		if f.FileInfo().IsDir() {
 			continue
 		}
 		baseName := filepath.Base(f.Name)
+		if baseName == "" || baseName == "." || baseName == ".." {
+			continue
+		}
 		ext := strings.ToLower(filepath.Ext(baseName))
 		if !fileformat.IsScidComponentExt(ext) {
 			continue
@@ -1008,11 +1013,15 @@ func extract7zNativeSI4(sevenZipPath string, destDir string) (string, error) {
 			rc.Close()
 			return "", err
 		}
-		_, copyErr := io.Copy(outFile, rc)
+		written, copyErr := io.Copy(outFile, io.LimitReader(rc, maxExtractedFileBytes+1))
 		outFile.Close()
 		rc.Close()
 		if copyErr != nil {
 			return "", copyErr
+		}
+		if written > maxExtractedFileBytes {
+			_ = os.Remove(outPath)
+			return "", fmt.Errorf("archive entry %q exceeds maximum extracted size (%d bytes)", baseName, maxExtractedFileBytes)
 		}
 		if ext == fileformat.ExtScidIndex {
 			si4BasePath = fileformat.TrimScidExtensions(outPath)
