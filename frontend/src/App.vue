@@ -1968,7 +1968,74 @@ function toggleTrialMode() {
 }
 
 // Global Keyboard Shortcuts
+const modalRefs = [
+  showSetupBoardModal,
+  showPlayEngineModal,
+  showTacticsModal,
+  showOpeningTrainerModal,
+  showProgressiveTacticsModal,
+  showPuzzleMinerModal,
+  showShortcutsModal,
+  showAboutModal,
+  showHelpModal,
+  showSearchModal,
+  showMaintenanceModal,
+  showOnlineSyncModal,
+  showPlayerSimulationModal,
+  showPersonaModal,
+  showTournamentCrosstableModal,
+  showEcoBrowserModal,
+  showGuessTheMoveModal,
+  showDatabaseStatsModal,
+  showEditTagsModal,
+  showTwicModal,
+  showEngineMatchModal,
+  showExportGameModal,
+  showChess960Modal,
+  showCoordinateTrainerModal,
+  showCommandPalette,
+  showExplainMoveModal,
+  showBlunderVaultModal,
+  showOpponentScoutModal,
+  showAntiPersonaModal,
+  showPieceSafetyModal,
+  showIntuitionStormModal,
+  showTimeManagementModal,
+  showRepertoireShortenerModal,
+  showProphylaxisModal,
+  showSupportModal,
+  showMegaDatabaseModal,
+  showFairPlayModal,
+  showAcademyModal,
+  showCyclicalDrillModal,
+  showAdaptiveCoachModal,
+  showWorkstationManagerModal,
+  showPreferencesModal,
+  showOpeningTreeModal,
+  showGettingStartedWizardModal,
+  showMaterialSearchModal,
+  showEndgameTrainerModal,
+  showLichessStudyModal,
+  showImportModal,
+]
+
+function hasOpenModal(): boolean {
+  return modalRefs.some(r => r.value)
+}
+
+function closeOpenModals() {
+  for (const r of modalRefs) {
+    if (r.value) r.value = false
+  }
+}
+
 function handleKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && hasOpenModal()) {
+    e.preventDefault()
+    closeOpenModals()
+    return
+  }
+
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
     return
   }
@@ -2070,50 +2137,7 @@ function handleKeydown(e: KeyboardEvent) {
   }
 
   // Guard single-key board navigation, flip, and autoplay when any modal is open
-  if (
-    showSetupBoardModal.value ||
-    showPlayEngineModal.value ||
-    showTacticsModal.value ||
-    showOpeningTrainerModal.value ||
-    showProgressiveTacticsModal.value ||
-    showPuzzleMinerModal.value ||
-    showShortcutsModal.value ||
-    showAboutModal.value ||
-    showHelpModal.value ||
-    showSearchModal.value ||
-    showMaintenanceModal.value ||
-    showOnlineSyncModal.value ||
-    showPlayerSimulationModal.value ||
-    showPersonaModal.value ||
-    showTournamentCrosstableModal.value ||
-    showEcoBrowserModal.value ||
-    showGuessTheMoveModal.value ||
-    showDatabaseStatsModal.value ||
-    showEditTagsModal.value ||
-    showTwicModal.value ||
-    showEngineMatchModal.value ||
-    showExportGameModal.value ||
-    showChess960Modal.value ||
-    showCoordinateTrainerModal.value ||
-    showCommandPalette.value ||
-    showExplainMoveModal.value ||
-    showBlunderVaultModal.value ||
-    showOpponentScoutModal.value ||
-    showAntiPersonaModal.value ||
-    showPieceSafetyModal.value ||
-    showIntuitionStormModal.value ||
-    showTimeManagementModal.value ||
-    showRepertoireShortenerModal.value ||
-    showProphylaxisModal.value ||
-    showSupportModal.value ||
-    showMegaDatabaseModal.value ||
-    showFairPlayModal.value ||
-    showCyclicalDrillModal.value ||
-    showWorkstationManagerModal.value ||
-    showPreferencesModal.value ||
-    showImportModal.value ||
-    showGettingStartedWizardModal.value
-  ) {
+  if (hasOpenModal()) {
     return
   }
 

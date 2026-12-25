@@ -1,5 +1,12 @@
 <template>
-  <div v-if="isOpen" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+  <div
+    v-if="isOpen"
+    class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Export Game"
+    @click.self="close"
+  >
     <div class="bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden text-zinc-100">
       
       <!-- Modal Header -->
