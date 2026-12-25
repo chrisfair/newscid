@@ -1,13 +1,13 @@
 module newscid
 
-go 1.26.0
+go 1.27.5
 
 require (
 	github.com/bodgit/sevenzip v1.6.5
-	github.com/klauspost/compress v1.20.3
+	github.com/klauspost/compress v1.21.0
 	github.com/stretchr/testify v1.12.1
 	github.com/wailsapp/wails/v2 v2.17.1
-	golang.org/x/sys v0.50.0
+	golang.org/x/sys v0.51.0
 )
 
 require (
@@ -16,9 +16,9 @@ require (
 	github.com/bep/debounce v1.2.1 // indirect
 	github.com/bodgit/plumbing v1.3.0 // indirect
 	github.com/bodgit/windows v1.0.1 // indirect
-	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
+	github.com/gabriel-vasile/mimetype v1.4.17 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
-	github.com/godbus/dbus/v5 v5.1.0 // indirect
+	github.com/godbus/dbus/v5 v5.2.4 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/gorilla/websocket v1.5.3 // indirect
 	github.com/hashicorp/golang-lru/v2 v2.0.7 // indirect
@@ -45,9 +45,9 @@ require (
 	github.com/wailsapp/go-webview2 v1.0.22 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	go4.org v0.0.0-20260112195520-a5071408f32f // indirect
-	golang.org/x/crypto v0.59.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/crypto v0.62.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 )
 
 // replace github.com/wailsapp/wails/v2 v2.11.0 => /home/christopher/go/pkg/mod

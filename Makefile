@@ -138,6 +138,10 @@ scan: ## Scan project dependencies and binaries for CVEs with Grype
 		mkdir -p "$$HOME/.local/bin"; \
 		curl -sSfL https://get.anchore.io/grype | sh -s -- -b "$$HOME/.local/bin"; \
 	fi
+	@if command -v govulncheck >/dev/null 2>&1; then \
+		printf "$(BOLD)$(BLUE)==> Running govulncheck...$(RESET)\n"; \
+		govulncheck -tags webkit2_41 ./...; \
+	fi
 	@printf "$(BOLD)$(BLUE)==> Scanning project for CVEs with Grype...$(RESET)\n"
 	@$(GRYPE_BIN) dir:. --sort-by severity
 	@printf "$(BOLD)$(BLUE)==> Auditing frontend production dependencies...$(RESET)\n"
