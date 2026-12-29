@@ -185,8 +185,66 @@ func DiscoverScidEngines() []EngineConfig {
 				}
 				if !seenCmds[key] {
 					seenCmds[key] = true
+					if engs[i].ResolvedCmd != "" {
+						seenCmds[engs[i].ResolvedCmd] = true
+					}
 					discovered = append(discovered, engs[i])
 				}
+			}
+		}
+	}
+
+	// Recursively scan ~/ChessEngines (and lowercase ~/chessengines) up to depth 3
+	if home != "" {
+		skipDirs := map[string]bool{
+			"src": true, "scripts": true, "test": true, "tests": true,
+			"subprojects": true, "docs": true, "doc": true, "node_modules": true,
+		}
+		var scanEngineDir func(dir string, depth int)
+		scanEngineDir = func(dir string, depth int) {
+			if depth > 3 {
+				return
+			}
+			entries, err := os.ReadDir(dir)
+			if err != nil {
+				return
+			}
+			for _, e := range entries {
+				name := e.Name()
+				if strings.HasPrefix(name, ".") {
+					continue
+				}
+				full := filepath.Join(dir, name)
+				if e.IsDir() {
+					if !skipDirs[strings.ToLower(name)] {
+						scanEngineDir(full, depth+1)
+					}
+					continue
+				}
+				info, err := e.Info()
+				if err != nil || !isLikelyEngineBinary(name, info) {
+					continue
+				}
+				if seenCmds[full] {
+					continue
+				}
+				seenCmds[full] = true
+				discovered = append(discovered, EngineConfig{
+					Name:        name,
+					Cmd:         full,
+					ResolvedCmd: full,
+					Dir:         filepath.Dir(full),
+					UCI:         true,
+					Available:   true,
+				})
+			}
+		}
+		for _, candidate := range []string{
+			filepath.Join(home, "ChessEngines"),
+			filepath.Join(home, "chessengines"),
+		} {
+			if fi, err := os.Stat(candidate); err == nil && fi.IsDir() {
+				scanEngineDir(candidate, 0)
 			}
 		}
 	}
@@ -201,6 +259,25 @@ func DiscoverScidEngines() []EngineConfig {
 		{"Stockfish", "/usr/games/stockfish"},
 		{"Stockfish", "/usr/local/bin/stockfish"},
 		{"Stockfish", "/opt/homebrew/bin/stockfish"},
+		{"Lc0", "lc0"},
+		{"Fairy-Stockfish", "fairy-stockfish"},
+		{"Komodo", "komodo"},
+		{"Komodo", "dragon"},
+		{"Berserk", "berserk"},
+		{"Koivisto", "koivisto"},
+		{"Ethereal", "ethereal"},
+		{"RubiChess", "rubichess"},
+		{"Viridithas", "viridithas"},
+		{"Obsidian", "obsidian"},
+		{"Clover", "clover"},
+		{"Xiphos", "xiphos"},
+		{"Critter", "critter"},
+		{"Arasan", "arasan"},
+		{"Arasan", "arasanx"},
+		{"Texel", "texel"},
+		{"Toga II", "toga2"},
+		{"GNU Chess", "gnuchess"},
+		{"Sjeng", "sjeng"},
 		{"Fruit", "fruit"},
 		{"Fruit", "/usr/bin/fruit"},
 		{"Phalanx", "phalanx"},
@@ -233,6 +310,34 @@ func DiscoverScidEngines() []EngineConfig {
 	}
 
 	return discovered
+}
+
+var nonEngineExtensions = map[string]bool{
+	".so": true, ".a": true, ".o": true,
+	".nnue": true, ".pb": true,
+	".gz": true, ".zip": true, ".7z": true, ".tar": true,
+	".txt": true, ".md": true, ".pdf": true,
+	".json": true, ".yaml": true, ".yml": true,
+	".cbk": true, ".ctg": true, ".bin": true,
+	".pgn": true, ".si4": true, ".sg4": true, ".sn4": true,
+	".png": true, ".jpg": true, ".svg": true,
+	".py": true, ".js": true, ".ts": true,
+	".c": true, ".cpp": true, ".h": true, ".go": true, ".rs": true,
+	".dll": true, ".exe": true,
+}
+
+func isLikelyEngineBinary(name string, info os.FileInfo) bool {
+	if info == nil || !info.Mode().IsRegular() || info.Mode()&0o111 == 0 {
+		return false
+	}
+	if strings.HasPrefix(name, ".") {
+		return false
+	}
+	ext := strings.ToLower(filepath.Ext(name))
+	if nonEngineExtensions[ext] {
+		return false
+	}
+	return true
 }
 
 // PickBestAvailableEngine returns the preferred available UCI engine from engines,

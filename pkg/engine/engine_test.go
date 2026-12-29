@@ -2,6 +2,7 @@ package engine_test
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -580,4 +581,61 @@ func TestPickBestAvailableEngine(t *testing.T) {
 	})
 	assert.True(t, ok)
 	assert.Equal(t, "Fruit", fallback.Name)
+}
+
+func TestDiscoverScidEnginesChessEnginesDirAndPath(t *testing.T) {
+	fakeHome := t.TempDir()
+	fakePathDir := t.TempDir()
+	t.Setenv("HOME", fakeHome)
+	t.Setenv("XDG_DATA_HOME", filepath.Join(fakeHome, ".local", "share"))
+	t.Setenv("PATH", fakePathDir)
+
+	sfPath := filepath.Join(fakeHome, "ChessEngines", "stockfish", "Stockfish-18", "stockfish-avx2")
+	xiphosPath := filepath.Join(fakeHome, "ChessEngines", "xiphos", "xiphos-0.6-linux-bmi2")
+	cbkPath := filepath.Join(fakeHome, "ChessEngines", "Critter", "book.cbk")
+	nnuePath := filepath.Join(fakeHome, "ChessEngines", "stockfish", "Stockfish-18", "net.nnue")
+	mdPath := filepath.Join(fakeHome, "ChessEngines", "README.md")
+	hiddenPath := filepath.Join(fakeHome, "ChessEngines", ".hidden-exec")
+	gitHookPath := filepath.Join(fakeHome, "ChessEngines", "lc0", ".git", "hooks", "pre-commit")
+
+	for _, p := range []string{sfPath, xiphosPath, cbkPath, nnuePath, mdPath, hiddenPath, gitHookPath} {
+		require.NoError(t, os.MkdirAll(filepath.Dir(p), 0755))
+		require.NoError(t, os.WriteFile(p, []byte("#!/bin/sh\n"), 0755))
+	}
+
+	// Register Stockfish-18 in engines.dat to ensure directory scan deduplicates it.
+	scidCfgDir := filepath.Join(fakeHome, ".scidvspc", "config")
+	require.NoError(t, os.MkdirAll(scidCfgDir, 0755))
+	dat := "engine {\n  Name Stockfish-18\n  Cmd " + sfPath + "\n  UCI 1\n}\n"
+	require.NoError(t, os.WriteFile(filepath.Join(scidCfgDir, "engines.dat"), []byte(dat), 0644))
+
+	// Put lc0 and berserk on PATH.
+	for _, bin := range []string{"lc0", "berserk"} {
+		require.NoError(t, os.WriteFile(filepath.Join(fakePathDir, bin), []byte("#!/bin/sh\n"), 0755))
+	}
+
+	discovered := engine.DiscoverScidEngines()
+	sfCount := 0
+	names := make(map[string]bool)
+	for _, e := range discovered {
+		names[e.Name] = true
+		if e.ResolvedCmd == sfPath {
+			sfCount++
+		}
+		if e.Name == "xiphos-0.6-linux-bmi2" {
+			assert.Equal(t, filepath.Dir(xiphosPath), e.Dir)
+			assert.True(t, e.Available)
+			assert.True(t, e.UCI)
+		}
+	}
+
+	assert.Equal(t, 1, sfCount, "Stockfish-18 should not be duplicated by ChessEngines scan")
+	assert.True(t, names["xiphos-0.6-linux-bmi2"])
+	assert.True(t, names["Lc0"])
+	assert.True(t, names["Berserk"])
+	assert.False(t, names["book.cbk"])
+	assert.False(t, names["net.nnue"])
+	assert.False(t, names["README.md"])
+	assert.False(t, names[".hidden-exec"])
+	assert.False(t, names["pre-commit"])
 }
