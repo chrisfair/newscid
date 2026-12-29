@@ -52,6 +52,7 @@ export interface AppPreferencesModel {
   blindfoldDefault?: boolean
   boardFlippedDefault?: boolean
   compactLayoutMode?: string
+  interfaceMode?: 'starter' | 'pro'
   leftColWidth?: number
   bottomDrawerHeight?: number
   bottomDrawerOpen?: boolean

@@ -45,6 +45,7 @@ type MegaImportOptions struct {
 	MaxGames          int    `json:"maxGames"`          // 0 = unlimited, >0 = stop stream after N matching games
 	MinElo            int    `json:"minElo"`            // 0 = any rating, >0 = require WhiteElo >= MinElo or BlackElo >= MinElo
 	CreateNewDatabase string `json:"createNewDatabase"` // optional name of a new .si4 database to create in user databases dir
+	SetAsReference    bool   `json:"setAsReference,omitempty"`
 }
 
 // MegaImportProgress is emitted via Wails events during download & import.
@@ -68,8 +69,9 @@ type MegaImportResult struct {
 	GamesImported   int    `json:"gamesImported"`
 	BytesDownloaded int64  `json:"bytesDownloaded"`
 	DatabasePath    string `json:"databasePath,omitempty"`
-	DurationMs      int64  `json:"durationMs"`
-	Cancelled       bool   `json:"cancelled,omitempty"`
+	DurationMs           int64 `json:"durationMs"`
+	Cancelled            bool  `json:"cancelled,omitempty"`
+	AutoWiredAsReference bool  `json:"autoWiredAsReference,omitempty"`
 }
 
 // DefaultMegaDatabaseCatalog returns the built-in catalog of LumbrasGigaBase, Lichess Open, Lichess Broadcast, and Lichess Elite sources.
@@ -1032,4 +1034,187 @@ func extract7zNativeSI4(sevenZipPath string, destDir string) (string, error) {
 		return "", fmt.Errorf("no .si4 database found in 7z archive")
 	}
 	return si4BasePath, nil
+}
+
+// ImportLocalArchive imports a local compressed chess database archive (.pgn.zst, .7z, or .zip)
+// into destDir as a Scid v4 database and returns its base path and game count.
+func ImportLocalArchive(
+	ctx context.Context,
+	archivePath string,
+	destDir string,
+	progressFn func(scanned, imported int),
+) (string, int, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	trimmed := strings.TrimSpace(archivePath)
+	if trimmed == "" {
+		return "", 0, fmt.Errorf("archive path is required")
+	}
+	if err := os.MkdirAll(destDir, 0o755); err != nil {
+		return "", 0, fmt.Errorf("creating destination directory: %w", err)
+	}
+
+	lower := strings.ToLower(trimmed)
+	baseName := filepath.Base(trimmed)
+	for _, suf := range []string{".pgn.zst", ".zst", ".7z", ".zip", ".pgn"} {
+		if strings.HasSuffix(strings.ToLower(baseName), suf) {
+			baseName = baseName[:len(baseName)-len(suf)]
+			break
+		}
+	}
+	slug := fileformat.SanitizeFileName(baseName, "Imported_Archive")
+	targetBase := filepath.Join(destDir, slug)
+
+	removeExistingBundle := func(base string) {
+		for _, ext := range fileformat.ScidV4Extensions() {
+			_ = os.Remove(base + ext)
+		}
+	}
+
+	switch {
+	case strings.HasSuffix(lower, ".pgn.zst"):
+		f, err := os.Open(trimmed)
+		if err != nil {
+			return "", 0, fmt.Errorf("opening zst archive: %w", err)
+		}
+		defer f.Close()
+
+		dec, err := zstd.NewReader(f)
+		if err != nil {
+			return "", 0, fmt.Errorf("initializing zstd decoder: %w", err)
+		}
+		defer dec.Close()
+
+		removeExistingBundle(targetBase)
+		db := scid.NewDatabase()
+		if err := db.Create(targetBase, fmt.Sprintf("Imported from %s", filepath.Base(trimmed))); err != nil {
+			return "", 0, fmt.Errorf("creating database %s: %w", slug, err)
+		}
+		_, imported, err := streamImportPGN(ctx, dec, db, 0, 0, progressFn)
+		closeErr := db.Close()
+		if err != nil {
+			return "", imported, err
+		}
+		if closeErr != nil {
+			return "", imported, closeErr
+		}
+		return targetBase, imported, nil
+
+	case strings.HasSuffix(lower, ".7z"):
+		sz, err := sevenzip.OpenReader(trimmed)
+		if err != nil {
+			return "", 0, fmt.Errorf("opening 7z archive: %w", err)
+		}
+		hasScid := false
+		for _, f := range sz.File {
+			if !f.FileInfo().IsDir() && fileformat.IsScidComponentExt(strings.ToLower(filepath.Ext(f.Name))) {
+				hasScid = true
+				break
+			}
+		}
+		_ = sz.Close()
+
+		if hasScid {
+			si4Base, err := extract7zNativeSI4(trimmed, destDir)
+			if err != nil {
+				return "", 0, err
+			}
+			meta := scid.InspectDatabase(si4Base, "")
+			return si4Base, meta.NumGames, nil
+		}
+
+		removeExistingBundle(targetBase)
+		db := scid.NewDatabase()
+		if err := db.Create(targetBase, fmt.Sprintf("Imported from %s", filepath.Base(trimmed))); err != nil {
+			return "", 0, fmt.Errorf("creating database %s: %w", slug, err)
+		}
+		_, imported, err := extractAndImport7zPGN(ctx, trimmed, db, 0, 0, progressFn)
+		closeErr := db.Close()
+		if err != nil {
+			return "", imported, err
+		}
+		if closeErr != nil {
+			return "", imported, closeErr
+		}
+		return targetBase, imported, nil
+
+	case strings.HasSuffix(lower, ".zip"):
+		zr, err := zip.OpenReader(trimmed)
+		if err != nil {
+			return "", 0, fmt.Errorf("opening zip archive: %w", err)
+		}
+		hasScid := false
+		for _, f := range zr.File {
+			if !f.FileInfo().IsDir() && fileformat.IsScidComponentExt(strings.ToLower(filepath.Ext(f.Name))) {
+				hasScid = true
+				break
+			}
+		}
+		if hasScid {
+			defer zr.Close()
+			const maxExtractedFileBytes = 4 << 30
+			si4Base := ""
+			for _, f := range zr.File {
+				if f.FileInfo().IsDir() {
+					continue
+				}
+				entryName := filepath.Base(f.Name)
+				if entryName == "" || entryName == "." || entryName == ".." {
+					continue
+				}
+				ext := strings.ToLower(filepath.Ext(entryName))
+				if !fileformat.IsScidComponentExt(ext) {
+					continue
+				}
+				outPath := filepath.Join(destDir, entryName)
+				rc, err := f.Open()
+				if err != nil {
+					return "", 0, err
+				}
+				outFile, err := os.Create(outPath)
+				if err != nil {
+					rc.Close()
+					return "", 0, err
+				}
+				written, copyErr := io.Copy(outFile, io.LimitReader(rc, maxExtractedFileBytes+1))
+				outFile.Close()
+				rc.Close()
+				if copyErr != nil {
+					return "", 0, copyErr
+				}
+				if written > maxExtractedFileBytes {
+					_ = os.Remove(outPath)
+					return "", 0, fmt.Errorf("archive entry %q exceeds maximum extracted size (%d bytes)", entryName, maxExtractedFileBytes)
+				}
+				if ext == fileformat.ExtScidIndex {
+					si4Base = fileformat.TrimScidExtensions(outPath)
+				}
+			}
+			if si4Base == "" {
+				return "", 0, fmt.Errorf("no .si4 database found in zip archive")
+			}
+			meta := scid.InspectDatabase(si4Base, "")
+			return si4Base, meta.NumGames, nil
+		}
+		_ = zr.Close()
+
+		removeExistingBundle(targetBase)
+		db := scid.NewDatabase()
+		if err := db.Create(targetBase, fmt.Sprintf("Imported from %s", filepath.Base(trimmed))); err != nil {
+			return "", 0, fmt.Errorf("creating database %s: %w", slug, err)
+		}
+		_, imported, err := extractAndImportZip(ctx, trimmed, db, 0, 0, progressFn)
+		closeErr := db.Close()
+		if err != nil {
+			return "", imported, err
+		}
+		if closeErr != nil {
+			return "", imported, closeErr
+		}
+		return targetBase, imported, nil
+
+	default:
+		return "", 0, fmt.Errorf("unsupported archive format %q (supported: .pgn.zst, .7z, .zip)", filepath.Ext(trimmed))
+	}
 }

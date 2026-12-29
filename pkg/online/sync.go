@@ -20,6 +20,7 @@ type SyncResult struct {
 	ChessComGames     int      `json:"chessComGames"`
 	Imported          int      `json:"imported"`
 	DuplicatesSkipped int      `json:"duplicatesSkipped"`
+	TargetDBPath      string   `json:"targetDbPath,omitempty"`
 	DurationMs        int64    `json:"durationMs"`
 	Timestamp         int64    `json:"timestamp"`
 	Errors            []string `json:"errors"`
@@ -319,6 +320,7 @@ func (sm *SyncManager) ImportPlayerGames(opts ImportPlayerOptions, activeDB *sci
 		if activeDB == nil || !activeDB.IsOpen {
 			return nil, fmt.Errorf("active database is not open")
 		}
+		res.TargetDBPath = fileformat.TrimScidExtensions(activeDB.BasePath)
 		if err := importIntoDB(activeDB, true); err != nil {
 			return nil, fmt.Errorf("importing to active database: %w", err)
 		}
@@ -329,6 +331,7 @@ func (sm *SyncManager) ImportPlayerGames(opts ImportPlayerOptions, activeDB *sci
 		}
 		cleanPath := strings.TrimSpace(opts.DedicatedPath)
 		base := fileformat.TrimScidExtensions(cleanPath)
+		res.TargetDBPath = base
 
 		if activeDB != nil && activeDB.IsOpen && fileformat.TrimScidExtensions(activeDB.BasePath) == base {
 			if err := importIntoDB(activeDB, true); err != nil {

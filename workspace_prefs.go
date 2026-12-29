@@ -18,12 +18,14 @@ import (
 	"newscid/pkg/blundervault"
 	"newscid/pkg/chess"
 	"newscid/pkg/database/scid"
+	"newscid/pkg/engine"
 	"newscid/pkg/fileformat"
 	"newscid/pkg/online"
 	"newscid/pkg/persona"
 	"newscid/pkg/playerbot"
 	"newscid/pkg/polyglot"
 	"newscid/pkg/repertoire"
+	"newscid/pkg/starterdata"
 	"newscid/pkg/training"
 	"newscid/pkg/workstation"
 )
@@ -62,6 +64,7 @@ type AppPreferences struct {
 	BlindfoldDefault            bool                        `json:"blindfoldDefault"`
 	BoardFlippedDefault         bool                        `json:"boardFlippedDefault"`
 	CompactLayoutMode           string                      `json:"compactLayoutMode"` // "auto" | "compact" | "expanded"
+	InterfaceMode               string                      `json:"interfaceMode"`     // "starter" | "pro"
 	LeftColWidth                int                         `json:"leftColWidth"`
 	BottomDrawerHeight          int                         `json:"bottomDrawerHeight"`
 	BottomDrawerOpen            bool                        `json:"bottomDrawerOpen"`
@@ -208,6 +211,7 @@ func defaultAppPreferences() *AppPreferences {
 		BlindfoldDefault:            false,
 		BoardFlippedDefault:         false,
 		CompactLayoutMode:           "auto",
+		InterfaceMode:               "starter",
 		LeftColWidth:                0,
 		BottomDrawerHeight:          210,
 		BottomDrawerOpen:            true,
@@ -256,6 +260,9 @@ func (a *App) GetAppPreferences() (*AppPreferences, error) {
 	if prefs.CompactLayoutMode == "" {
 		prefs.CompactLayoutMode = "auto"
 	}
+	if prefs.InterfaceMode != "starter" && prefs.InterfaceMode != "pro" {
+		prefs.InterfaceMode = "starter"
+	}
 	if prefs.BottomDrawerHeight <= 0 {
 		prefs.BottomDrawerHeight = 210
 	}
@@ -290,6 +297,9 @@ func (a *App) SaveAppPreferences(prefs AppPreferences) (*AppPreferences, error) 
 	}
 	if prefs.DatabasePolicies == nil {
 		prefs.DatabasePolicies = make(map[string]string)
+	}
+	if prefs.InterfaceMode != "starter" && prefs.InterfaceMode != "pro" {
+		prefs.InterfaceMode = "starter"
 	}
 	data, err := json.MarshalIndent(prefs, "", "  ")
 	if err != nil {
@@ -2415,6 +2425,337 @@ func (a *App) CompileRepertoireToPolyglotBook(repID string, setAsFocusBook bool)
 	}
 
 	return targetPath, count, nil
+}
+
+// DroppedFileResult summarizes how a drag-and-dropped file was opened or imported.
+type DroppedFileResult struct {
+	Action           string `json:"action"` // "opened_db" | "imported_pgn" | "imported_archive" | "imported_book"
+	Path             string `json:"path"`
+	DatabaseName     string `json:"databaseName,omitempty"`
+	GamesImported    int    `json:"gamesImported"`
+	TotalGames       int    `json:"totalGames"`
+	WiredAsReference bool   `json:"wiredAsReference,omitempty"`
+	Summary          string `json:"summary"`
+}
+
+// HandleDroppedFile routes a file dropped onto the application window by extension.
+func (a *App) HandleDroppedFile(filePath string) (*DroppedFileResult, error) {
+	trimmed := strings.TrimSpace(filePath)
+	if trimmed == "" {
+		return nil, fmt.Errorf("file path is empty")
+	}
+	st, err := os.Stat(trimmed)
+	if err != nil {
+		return nil, fmt.Errorf("cannot access dropped file: %w", err)
+	}
+	if st.IsDir() {
+		return nil, fmt.Errorf("folders cannot be dropped; drop a .si4, .pgn, .pgn.zst, .7z, .zip, or .bin file")
+	}
+
+	lower := strings.ToLower(trimmed)
+	ext := strings.ToLower(filepath.Ext(lower))
+
+	if fileformat.IsScidComponentExt(ext) {
+		info, err := a.OpenDatabase(trimmed)
+		if err != nil {
+			return nil, err
+		}
+		return &DroppedFileResult{
+			Action:       "opened_db",
+			Path:         info.BasePath,
+			DatabaseName: info.Name,
+			TotalGames:   info.NumGames,
+			Summary:      fmt.Sprintf("Opened %s (%d games).", info.Name, info.NumGames),
+		}, nil
+	}
+
+	if strings.HasSuffix(lower, ".pgn.zst") || ext == fileformat.Ext7z || ext == fileformat.ExtZip {
+		dataRoot, _ := workstation.DefaultWorkstationDirs()
+		dbDir := filepath.Join(dataRoot, fileformat.DirDatabases)
+		opCtx, finishOp := a.startCancellableOperation("dropped-archive")
+		defer finishOp()
+
+		archiveName := filepath.Base(trimmed)
+		basePath, imported, err := online.ImportLocalArchive(opCtx, trimmed, dbDir, func(scanned, imp int) {
+			a.emitEvent("import:progress", map[string]interface{}{
+				"target":   archiveName,
+				"source":   archiveName,
+				"scanned":  scanned,
+				"imported": imp,
+			})
+		})
+		if err != nil {
+			return nil, err
+		}
+		info, err := a.OpenDatabase(basePath)
+		if err != nil {
+			return nil, err
+		}
+		wiredRef := false
+		summary := fmt.Sprintf("Imported %d games into %s and opened it.", imported, info.Name)
+		if info.NumGames >= 500 {
+			prefs, _ := a.GetAppPreferences()
+			if prefs == nil || strings.TrimSpace(prefs.ReferenceDatabasePath) == "" {
+				_, _ = a.SetReferenceDatabase(info.BasePath, true)
+				wiredRef = true
+				summary += " Set as your Opening Tree Reference DB."
+			}
+		}
+		return &DroppedFileResult{
+			Action:           "imported_archive",
+			Path:             info.BasePath,
+			DatabaseName:     info.Name,
+			GamesImported:    imported,
+			TotalGames:       info.NumGames,
+			WiredAsReference: wiredRef,
+			Summary:          summary,
+		}, nil
+	}
+
+	if fileformat.IsPGNPath(lower) {
+		a.mu.RLock()
+		hasOpen := a.db != nil && a.db.IsOpen
+		openBase := ""
+		openName := ""
+		if hasOpen {
+			openBase = a.db.BasePath
+			openName = filepath.Base(a.db.BasePath)
+		}
+		a.mu.RUnlock()
+
+		if hasOpen && a.resolveDatabaseWritePolicy(openBase, 0, "") == scid.WritePolicyEditable {
+			stats, err := a.ImportPGNFileBatch(trimmed)
+			if err != nil {
+				return nil, err
+			}
+			total := stats.Imported
+			if info, infoErr := a.GetDatabaseInfo(); infoErr == nil && info != nil {
+				total = info.NumGames
+			}
+			return &DroppedFileResult{
+				Action:        "imported_pgn",
+				Path:          openBase,
+				DatabaseName:  openName,
+				GamesImported: stats.Imported,
+				TotalGames:    total,
+				Summary:       fmt.Sprintf("Imported %d games into %s.", stats.Imported, openName),
+			}, nil
+		}
+
+		res, err := a.ImportStandardDatabase(StandardImportRequest{
+			SourcePath:      trimmed,
+			ArchiveName:     sanitizeDBFilename(trimmed, "Imported_PGN"),
+			ImportMode:      "original_only",
+			OpenAfterImport: true,
+		})
+		if err != nil {
+			return nil, err
+		}
+		_, _ = a.SetDatabaseWritePolicy(res.OriginalBasePath, scid.WritePolicyEditable.String())
+		return &DroppedFileResult{
+			Action:        "imported_pgn",
+			Path:          res.OriginalBasePath,
+			DatabaseName:  res.OriginalName,
+			GamesImported: res.OriginalGames,
+			TotalGames:    res.OriginalGames,
+			Summary:       fmt.Sprintf("Imported %d games into new database %s.", res.OriginalGames, res.OriginalName),
+		}, nil
+	}
+
+	if fileformat.IsPolyglotBookPath(lower) {
+		asset, err := a.ImportAssetToWorkstation(workstation.CategoryOpeningBooks.Key(), trimmed)
+		if err != nil {
+			return nil, err
+		}
+		return &DroppedFileResult{
+			Action:  "imported_book",
+			Path:    asset.Path,
+			Summary: fmt.Sprintf("Added opening book %s to workstation storage.", asset.Name),
+		}, nil
+	}
+
+	return nil, fmt.Errorf("unsupported file type %q (supported: .si4, .pgn, .pgn.zst, .7z, .zip, .bin)", filepath.Ext(trimmed))
+}
+
+// ImportLocalFileWithDialog opens a native file picker for supported chess databases,
+// PGN files, compressed archives, and opening books, then routes the chosen file through HandleDroppedFile.
+func (a *App) ImportLocalFileWithDialog() (*DroppedFileResult, error) {
+	if a.ctx == nil {
+		return nil, fmt.Errorf("file dialog requires desktop GUI runtime")
+	}
+	path, err := a.openFileDialog("Import Chess Database, PGN, Archive, or Book",
+		runtime.FileFilter{DisplayName: "All Supported Chess Files (*.si4;*.pgn;*.zst;*.7z;*.zip;*.bin)", Pattern: "*.si4;*.pgn;*.zst;*.7z;*.zip;*.bin"},
+		runtime.FileFilter{DisplayName: "SCID Databases (" + fileformat.GlobScidIndex + ")", Pattern: fileformat.GlobScidIndex},
+		runtime.FileFilter{DisplayName: "PGN & Archives (*.pgn;*.zst;*.7z;*.zip)", Pattern: "*.pgn;*.zst;*.7z;*.zip"},
+		runtime.FileFilter{DisplayName: "Polyglot Opening Books (" + fileformat.GlobPolyglotBook + ")", Pattern: fileformat.GlobPolyglotBook},
+		runtime.FileFilter{DisplayName: "All Files (*.*)", Pattern: "*.*"},
+	)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(path) == "" {
+		return nil, nil
+	}
+	return a.HandleDroppedFile(path)
+}
+
+// SaveGamePGNToPersonalDB appends one or more PGN games directly into the user's
+// personal database (My_Games or configured default DB), creating it if absent.
+func (a *App) SaveGamePGNToPersonalDB(pgnText string) (*DatabaseInfo, error) {
+	trimmed := strings.TrimSpace(pgnText)
+	if trimmed == "" {
+		return nil, fmt.Errorf("PGN text is empty")
+	}
+	homeInfo, err := a.EnsurePersonalUserDatabase(false)
+	if err != nil {
+		return nil, err
+	}
+	games, err := chess.ParsePGNDatabase(strings.NewReader(trimmed))
+	if err != nil {
+		return nil, fmt.Errorf("parsing game PGN: %w", err)
+	}
+	if len(games) == 0 {
+		return nil, fmt.Errorf("no valid chess game found in PGN")
+	}
+
+	targetBase := normalizeScidBasePath(homeInfo.BasePath)
+	a.mu.Lock()
+	isActiveHome := a.db != nil && a.db.IsOpen && normalizeScidBasePath(a.db.BasePath) == targetBase
+	if isActiveHome {
+		if _, err := a.db.ImportGames(games); err != nil {
+			a.mu.Unlock()
+			return nil, fmt.Errorf("saving game to %s: %w", homeInfo.Name, err)
+		}
+		num := a.db.NumGames()
+		desc := a.db.Header.Description
+		a.mu.Unlock()
+		return &DatabaseInfo{
+			BasePath:    targetBase,
+			Name:        filepath.Base(targetBase),
+			NumGames:    num,
+			Description: desc,
+			WritePolicy: scid.WritePolicyEditable.String(),
+			IsLocked:    false,
+		}, nil
+	}
+	a.mu.Unlock()
+
+	db := scid.NewDatabase()
+	if err := db.Open(targetBase); err != nil {
+		return nil, fmt.Errorf("opening %s: %w", homeInfo.Name, err)
+	}
+	if _, err := db.ImportGames(games); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("saving game to %s: %w", homeInfo.Name, err)
+	}
+	num := db.NumGames()
+	desc := db.Header.Description
+	if err := db.Close(); err != nil {
+		return nil, err
+	}
+	return &DatabaseInfo{
+		BasePath:    targetBase,
+		Name:        filepath.Base(targetBase),
+		NumGames:    num,
+		Description: desc,
+		WritePolicy: scid.WritePolicyEditable.String(),
+		IsLocked:    false,
+	}, nil
+}
+
+// StarterBootstrapStatus reports the zero-setup starter workspace initialization state.
+type StarterBootstrapStatus struct {
+	ClassicDBPath      string `json:"classicDbPath"`
+	ClassicDBName      string `json:"classicDbName"`
+	ClassicGamesCount  int    `json:"classicGamesCount"`
+	ClassicDBCreated   bool   `json:"classicDbCreated"`
+	AutoOpenedClassic  bool   `json:"autoOpenedClassic"`
+	AutoWiredReference bool   `json:"autoWiredReference"`
+	EngineDetected     bool   `json:"engineDetected"`
+	EngineName         string `json:"engineName,omitempty"`
+	EngineCmd          string `json:"engineCmd,omitempty"`
+	UsingBuiltInCoach  bool   `json:"usingBuiltInCoach"`
+	Summary            string `json:"summary"`
+}
+
+// EnsureStarterWorkspaceReady prepares bundled classic master games, wires an initial
+// Reference DB when none is set, and auto-detects a local UCI engine (preferring Stockfish)
+// with graceful fallback to the built-in offline Academy Coach.
+func (a *App) EnsureStarterWorkspaceReady() (*StarterBootstrapStatus, error) {
+	dataRoot, _ := workstation.DefaultWorkstationDirs()
+	dbDir := filepath.Join(dataRoot, fileformat.DirDatabases)
+
+	status := &StarterBootstrapStatus{
+		ClassicDBName: starterdata.ClassicDatabaseName,
+	}
+
+	classicBase, created, numGames, err := starterdata.EnsureStarterClassicDatabase(dbDir)
+	if err != nil {
+		return nil, err
+	}
+	status.ClassicDBPath = classicBase
+	status.ClassicDBCreated = created
+	status.ClassicGamesCount = numGames
+	if created {
+		_, _ = a.SetDatabaseWritePolicy(classicBase, scid.WritePolicySyncOnly.String())
+	}
+
+	prefs, _ := a.GetAppPreferences()
+	if (prefs == nil || strings.TrimSpace(prefs.ReferenceDatabasePath) == "") && classicBase != "" {
+		_, _ = a.SetReferenceDatabase(classicBase, true)
+		status.AutoWiredReference = true
+		prefs, _ = a.GetAppPreferences()
+	}
+
+	discovered := engine.DiscoverScidEngines()
+	if prefs != nil && strings.TrimSpace(prefs.DefaultEngine) != "" {
+		target := strings.TrimSpace(prefs.DefaultEngine)
+		for _, e := range discovered {
+			if e.Available && (e.Name == target || e.Cmd == target || e.ResolvedCmd == target) {
+				status.EngineDetected = true
+				status.EngineName = e.Name
+				if e.ResolvedCmd != "" {
+					status.EngineCmd = e.ResolvedCmd
+				} else {
+					status.EngineCmd = e.Cmd
+				}
+				break
+			}
+		}
+	}
+	if !status.EngineDetected {
+		if best, ok := engine.PickBestAvailableEngine(discovered); ok {
+			status.EngineDetected = true
+			status.EngineName = best.Name
+			if best.ResolvedCmd != "" {
+				status.EngineCmd = best.ResolvedCmd
+			} else {
+				status.EngineCmd = best.Cmd
+			}
+			if prefs != nil && strings.TrimSpace(prefs.DefaultEngine) == "" {
+				prefs.DefaultEngine = best.Name
+				_, _ = a.SaveAppPreferences(*prefs)
+			}
+		} else {
+			status.UsingBuiltInCoach = true
+		}
+	}
+
+	a.mu.RLock()
+	hasOpenDB := a.db != nil && a.db.IsOpen
+	a.mu.RUnlock()
+	if !hasOpenDB && (prefs == nil || strings.TrimSpace(prefs.DefaultDatabasePath) == "") {
+		if _, openErr := a.OpenDatabase(classicBase); openErr == nil {
+			status.AutoOpenedClassic = true
+		}
+	}
+
+	if status.EngineDetected {
+		status.Summary = fmt.Sprintf("Classic Master Games ready (%d games); %s detected.", status.ClassicGamesCount, status.EngineName)
+	} else {
+		status.Summary = fmt.Sprintf("Classic Master Games ready (%d games); using built-in offline coach.", status.ClassicGamesCount)
+	}
+	return status, nil
 }
 
 

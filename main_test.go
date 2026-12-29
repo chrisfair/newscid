@@ -92,6 +92,8 @@ func TestRunMainDispatchBranches(t *testing.T) {
 	assert.Equal(t, 0, runMain([]string{"newscid", "--window-panel", "board", "--fen", "startpos", "--db", "a.si4"}, "linux", strings.NewReader(""), &out, &errBuf))
 	assert.Equal(t, 680, wailsOpts.Width)
 	assert.Equal(t, "board", windowStartupCfg.PanelID)
+	assert.NotNil(t, wailsOpts.DragAndDrop)
+	assert.True(t, wailsOpts.DragAndDrop.EnableFileDrop)
 
 	windowStartupCfg = WindowStartupConfig{}
 	assert.Equal(t, 0, runMain([]string{"newscid", "--window-panel", "tree", "--title", "Custom Title"}, "linux", strings.NewReader(""), &out, &errBuf))

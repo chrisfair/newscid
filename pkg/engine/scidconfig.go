@@ -134,8 +134,14 @@ func DiscoverScidEngines() []EngineConfig {
 
 	home, _ := os.UserHomeDir()
 	var configFiles []string
+	var managedDirs []string
+	if xdgData := strings.TrimSpace(os.Getenv("XDG_DATA_HOME")); xdgData != "" {
+		managedDirs = append(managedDirs, filepath.Join(xdgData, fileformat.AppDirName, fileformat.DirEngines))
+	}
 	if home != "" {
-		managedEngDir := filepath.Join(home, ".local", "share", fileformat.AppDirName, fileformat.DirEngines)
+		managedDirs = append(managedDirs, filepath.Join(home, ".local", "share", fileformat.AppDirName, fileformat.DirEngines))
+	}
+	for _, managedEngDir := range managedDirs {
 		if entries, err := os.ReadDir(managedEngDir); err == nil {
 			for _, e := range entries {
 				if e.IsDir() {
@@ -154,6 +160,8 @@ func DiscoverScidEngines() []EngineConfig {
 				}
 			}
 		}
+	}
+	if home != "" {
 		configFiles = append(configFiles,
 			filepath.Join(home, fileformat.LegacyScidVsPCDir, "config", fileformat.FileScidEnginesDat),
 			filepath.Join(home, fileformat.LegacyScid5Dir, "config", fileformat.FileScidEnginesDat),
@@ -191,11 +199,19 @@ func DiscoverScidEngines() []EngineConfig {
 		{"Stockfish", "stockfish"},
 		{"Stockfish", "/usr/bin/stockfish"},
 		{"Stockfish", "/usr/games/stockfish"},
+		{"Stockfish", "/usr/local/bin/stockfish"},
+		{"Stockfish", "/opt/homebrew/bin/stockfish"},
 		{"Fruit", "fruit"},
 		{"Fruit", "/usr/bin/fruit"},
 		{"Phalanx", "phalanx"},
 		{"Scidlet", "scidlet"},
 		{"Crafty", "crafty"},
+	}
+	if home != "" {
+		standardEngines = append(standardEngines, struct {
+			name string
+			cmd  string
+		}{"Stockfish", filepath.Join(home, ".local", "bin", "stockfish")})
 	}
 
 	for _, se := range standardEngines {
@@ -217,4 +233,24 @@ func DiscoverScidEngines() []EngineConfig {
 	}
 
 	return discovered
+}
+
+// PickBestAvailableEngine returns the preferred available UCI engine from engines,
+// favoring Stockfish when present and falling back to the first available UCI engine.
+func PickBestAvailableEngine(engines []EngineConfig) (EngineConfig, bool) {
+	var fallback EngineConfig
+	hasFallback := false
+	for _, e := range engines {
+		if !e.Available || !e.UCI {
+			continue
+		}
+		if strings.Contains(strings.ToLower(e.Name), "stockfish") || strings.Contains(strings.ToLower(e.Cmd), "stockfish") {
+			return e, true
+		}
+		if !hasFallback {
+			fallback = e
+			hasFallback = true
+		}
+	}
+	return fallback, hasFallback
 }

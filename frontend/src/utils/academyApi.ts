@@ -225,3 +225,18 @@ export async function diagnoseGameForAcademyCoach(pgn: string, playerColor: 'whi
   if (!app?.DiagnoseGameForAcademyCoach) return null
   return await app.DiagnoseGameForAcademyCoach(pgn, playerColor)
 }
+
+export interface CoachHintInfo {
+  uci: string
+  san: string
+  from: string
+  to: string
+  source: 'engine' | 'coach' | string
+  reason: string
+}
+
+export async function getCoachHint(fen: string): Promise<CoachHintInfo | null> {
+  const app = getWailsApp()
+  if (!app?.GetCoachHint) return null
+  return await app.GetCoachHint(fen)
+}

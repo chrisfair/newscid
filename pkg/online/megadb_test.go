@@ -557,4 +557,71 @@ func (r *funcReader) Read(p []byte) (int, error) {
 	return r.fn(p)
 }
 
+func TestImportLocalArchiveFormats(t *testing.T) {
+	tmpDir := t.TempDir()
+	destDir := filepath.Join(tmpDir, "out")
+	ctx := context.Background()
+
+	pgn := "[Event \"Arch Test\"]\n[Site \"Local\"]\n[Date \"2026.02.01\"]\n[Round \"1\"]\n[White \"A\"]\n[Black \"B\"]\n[Result \"1-0\"]\n\n1. e4 e5 2. Nf3 Nc6 1-0\n\n"
+
+	// 1. .pgn.zst
+	zstPath := filepath.Join(tmpDir, "sample.pgn.zst")
+	var zstBuf bytes.Buffer
+	zw, err := zstd.NewWriter(&zstBuf)
+	require.NoError(t, err)
+	_, err = zw.Write([]byte(pgn))
+	require.NoError(t, err)
+	require.NoError(t, zw.Close())
+	require.NoError(t, os.WriteFile(zstPath, zstBuf.Bytes(), 0o644))
+
+	baseZst, impZst, err := ImportLocalArchive(ctx, zstPath, destDir, nil)
+	require.NoError(t, err)
+	assert.Equal(t, 1, impZst)
+	assert.FileExists(t, baseZst+".si4")
+
+	// 2. .zip containing .pgn
+	zipPGNPath := filepath.Join(tmpDir, "games.zip")
+	fZipPGN, err := os.Create(zipPGNPath)
+	require.NoError(t, err)
+	wZipPGN := zip.NewWriter(fZipPGN)
+	entry, err := wZipPGN.Create("games.pgn")
+	require.NoError(t, err)
+	_, err = entry.Write([]byte(pgn))
+	require.NoError(t, err)
+	require.NoError(t, wZipPGN.Close())
+	require.NoError(t, fZipPGN.Close())
+
+	baseZipPGN, impZipPGN, err := ImportLocalArchive(ctx, zipPGNPath, destDir, nil)
+	require.NoError(t, err)
+	assert.Equal(t, 1, impZipPGN)
+	assert.FileExists(t, baseZipPGN+".si4")
+
+	// 3. .zip containing native .si4/.sg4/.sn4
+	zipSI4Path := filepath.Join(tmpDir, "native.zip")
+	fZipSI4, err := os.Create(zipSI4Path)
+	require.NoError(t, err)
+	wZipSI4 := zip.NewWriter(fZipSI4)
+	for _, ext := range []string{".si4", ".sg4", ".sn4"} {
+		data, readErr := os.ReadFile(baseZst + ext)
+		require.NoError(t, readErr)
+		wEntry, createErr := wZipSI4.Create("nested/native_db" + ext)
+		require.NoError(t, createErr)
+		_, writeErr := wEntry.Write(data)
+		require.NoError(t, writeErr)
+	}
+	require.NoError(t, wZipSI4.Close())
+	require.NoError(t, fZipSI4.Close())
+
+	baseZipSI4, numZipSI4, err := ImportLocalArchive(ctx, zipSI4Path, filepath.Join(tmpDir, "native_out"), nil)
+	require.NoError(t, err)
+	assert.Equal(t, 1, numZipSI4)
+	assert.FileExists(t, baseZipSI4+".si4")
+
+	// 4. Unsupported format
+	badPath := filepath.Join(tmpDir, "bad.rar")
+	require.NoError(t, os.WriteFile(badPath, []byte("x"), 0o644))
+	_, _, err = ImportLocalArchive(ctx, badPath, destDir, nil)
+	assert.Error(t, err)
+}
+
 

@@ -60,7 +60,8 @@ import {
   Settings,
   ClipboardList,
   RefreshCw,
-  User
+  User,
+  Home
 } from '@lucide/vue'
 import { PieceSetOption, BoardThemeOption } from './HeaderBar.vue'
 import { useNotation } from '../utils/notation'
@@ -190,6 +191,7 @@ const emit = defineEmits<{
   (e: 'materialSearch'): void
   (e: 'endgameTrainer'): void
   (e: 'lichessStudy'): void
+  (e: 'switchToStarterMode'): void
 }>()
 
 const activeMenu = ref<string | null>(null)
@@ -1298,6 +1300,17 @@ onUnmounted(() => {
 
     <!-- Right-Side Quick Triggers: Active DB (in compact mode), Flip, Compact Auto-Fit, Lichess/Chess.com, Preferences & Command Palette -->
     <div class="ml-auto mr-1 flex items-center gap-1">
+      <button
+        type="button"
+        data-testid="switch-to-starter-btn"
+        class="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-700 hover:border-emerald-500/60 text-zinc-200 hover:text-emerald-300 text-xs flex items-center gap-1 cursor-pointer transition-colors"
+        title="Switch to the simplified Starter Mode and Home Lobby"
+        @click="emit('switchToStarterMode')"
+      >
+        <Home class="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+        <span class="hidden md:inline text-[11px] font-medium">Starter Mode</span>
+      </button>
+
       <button
         data-testid="menubar-profile-wizard-btn"
         class="px-2 py-1 rounded-lg border text-xs flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs"

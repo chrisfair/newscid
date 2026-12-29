@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"newscid/pkg/academy"
+	"newscid/pkg/chess"
 	"newscid/pkg/database/scid"
 )
 
@@ -170,4 +171,89 @@ func (a *App) ComputeSpyThreatOverlay(fen string) (academy.SpyThreatInfo, error)
 // DiagnoseGameForAcademyCoach analyzes a completed PGN offline and recommends University lessons.
 func (a *App) DiagnoseGameForAcademyCoach(pgn, playerColor string) (academy.CoachReport, error) {
 	return academy.DiagnoseGameForCoach(pgn, playerColor)
+}
+
+// CoachHint describes a single suggested move with a plain-English explanation.
+type CoachHint struct {
+	UCI    string `json:"uci"`
+	SAN    string `json:"san"`
+	From   string `json:"from"`
+	To     string `json:"to"`
+	Source string `json:"source"` // "engine" | "coach"
+	Reason string `json:"reason"`
+}
+
+func describeHintMove(san string, prefix string) string {
+	switch {
+	case strings.HasSuffix(san, "#"):
+		return fmt.Sprintf("%s: %s delivers checkmate.", prefix, san)
+	case strings.HasSuffix(san, "+"):
+		return fmt.Sprintf("%s: %s gives check.", prefix, san)
+	case strings.Contains(san, "x"):
+		return fmt.Sprintf("%s: %s captures material.", prefix, san)
+	case san == "O-O" || san == "O-O-O":
+		return fmt.Sprintf("%s: %s castles your king to safety.", prefix, san)
+	default:
+		return fmt.Sprintf("%s: %s improves piece activity and board control.", prefix, san)
+	}
+}
+
+// GetCoachHint returns a suggested move using the running UCI engine when available,
+// or falls back to the built-in zero-blunder Academy coach when offline.
+func (a *App) GetCoachHint(fen string) (*CoachHint, error) {
+	targetFEN := strings.TrimSpace(fen)
+	if targetFEN == "" {
+		targetFEN = chess.StartingFEN
+	}
+	board, err := chess.ParseFEN(targetFEN)
+	if err != nil {
+		return nil, fmt.Errorf("invalid FEN: %w", err)
+	}
+	if len(board.GenerateLegalMoves()) == 0 {
+		return nil, fmt.Errorf("no legal moves in this position")
+	}
+
+	if a.engine != nil {
+		if bestUCI, err := a.GetBestMove(targetFEN, nil, 180); err == nil && len(bestUCI) >= 4 {
+			if m, parseErr := board.ParseUCI(bestUCI); parseErr == nil {
+				san := board.MoveToSAN(m)
+				return &CoachHint{
+					UCI:    bestUCI,
+					SAN:    san,
+					From:   bestUCI[:2],
+					To:     bestUCI[2:4],
+					Source: "engine",
+					Reason: describeHintMove(san, "Engine suggestion"),
+				}, nil
+			}
+		}
+	}
+
+	coachP := academy.Personality{
+		ID:   "coach-hint",
+		Name: "Coach",
+		Elo:  2200,
+		Sliders: academy.PersonalitySliders{
+			Aggression:         60,
+			TradeTendency:      50,
+			TacticalSharpness:  95,
+			PositionalSolidity: 85,
+			BlunderRate:        0,
+		},
+	}
+	res, err := academy.SelectPersonalityMove(targetFEN, coachP, nil, rand.New(rand.NewSource(time.Now().UnixNano())))
+	if err != nil {
+		return nil, err
+	}
+	if len(res.UCI) < 4 {
+		return nil, fmt.Errorf("invalid coach move: %q", res.UCI)
+	}
+	return &CoachHint{
+		UCI:    res.UCI,
+		SAN:    res.SAN,
+		From:   res.UCI[:2],
+		To:     res.UCI[2:4],
+		Source: "coach",
+		Reason: describeHintMove(res.SAN, "Coach suggestion"),
+	}, nil
 }

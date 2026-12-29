@@ -1285,6 +1285,7 @@ export namespace main {
 	    blindfoldDefault: boolean;
 	    boardFlippedDefault: boolean;
 	    compactLayoutMode: string;
+	    interfaceMode?: string;
 	    leftColWidth: number;
 	    bottomDrawerHeight: number;
 	    bottomDrawerOpen: boolean;
@@ -1337,6 +1338,7 @@ export namespace main {
 	        this.blindfoldDefault = source["blindfoldDefault"];
 	        this.boardFlippedDefault = source["boardFlippedDefault"];
 	        this.compactLayoutMode = source["compactLayoutMode"];
+	        this.interfaceMode = source["interfaceMode"];
 	        this.leftColWidth = source["leftColWidth"];
 	        this.bottomDrawerHeight = source["bottomDrawerHeight"];
 	        this.bottomDrawerOpen = source["bottomDrawerOpen"];
@@ -1992,6 +1994,7 @@ export namespace online {
 	    maxGames: number;
 	    minElo: number;
 	    createNewDatabase: string;
+	    setAsReference?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new MegaImportOptions(source);
@@ -2004,6 +2007,7 @@ export namespace online {
 	        this.maxGames = source["maxGames"];
 	        this.minElo = source["minElo"];
 	        this.createNewDatabase = source["createNewDatabase"];
+	        this.setAsReference = source["setAsReference"];
 	    }
 	}
 	export class MegaImportResult {
@@ -2016,6 +2020,7 @@ export namespace online {
 	    databasePath?: string;
 	    durationMs: number;
 	    cancelled?: boolean;
+	    autoWiredAsReference?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new MegaImportResult(source);
@@ -2032,6 +2037,7 @@ export namespace online {
 	        this.databasePath = source["databasePath"];
 	        this.durationMs = source["durationMs"];
 	        this.cancelled = source["cancelled"];
+	        this.autoWiredAsReference = source["autoWiredAsReference"];
 	    }
 	}
 	export class Profile {

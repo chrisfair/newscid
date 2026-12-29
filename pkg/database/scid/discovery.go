@@ -182,31 +182,38 @@ func DiscoverScidDatabases() []DiscoveredDatabase {
 		}
 	}
 
-	// Check ~/.scidvspc/data, ~/.local/share/newscid/databases, and persona folders
+	// Check XDG_DATA_HOME, ~/.scidvspc/data, ~/.local/share/newscid/databases, and persona folders
+	var extraDirs []struct {
+		dir      string
+		category string
+	}
+	if xdgData := strings.TrimSpace(os.Getenv("XDG_DATA_HOME")); xdgData != "" {
+		extraDirs = append(extraDirs,
+			struct{ dir, category string }{filepath.Join(xdgData, fileformat.AppDirName, fileformat.DirDatabases), "User Databases"},
+			struct{ dir, category string }{filepath.Join(xdgData, fileformat.AppDirName, fileformat.DirPersonas), "Persona Databases"},
+		)
+	}
 	if home != "" {
-		extraDirs := []struct {
-			dir      string
-			category string
-		}{
-			{filepath.Join(home, fileformat.LegacyScidVsPCDir, "data"), "User Databases"},
-			{filepath.Join(home, ".local", "share", fileformat.AppDirName, fileformat.DirDatabases), "User Databases"},
-			{filepath.Join(home, ".local", "share", fileformat.AppDirName, fileformat.DirPersonas), "Persona Databases"},
-			{filepath.Join(home, ".config", fileformat.AppDirName, fileformat.DirPersonas), "Persona Databases"},
-			{filepath.Join(home, fileformat.LegacyDotDirName, fileformat.DirPersonas), "Persona Databases"},
-		}
-		for _, ed := range extraDirs {
-			if fi, err := os.Stat(ed.dir); err == nil && fi.IsDir() {
-				entries, _ := os.ReadDir(ed.dir)
-				for _, e := range entries {
-					if !e.IsDir() && fileformat.IsScidIndexPath(e.Name()) {
-						full := filepath.Join(ed.dir, e.Name())
-						clean := fileformat.TrimScidExtensions(full)
-						if !seen[clean] {
-							seen[clean] = true
-							meta := InspectDatabase(clean, ed.category)
-							if meta.Exists {
-								results = append(results, meta)
-							}
+		extraDirs = append(extraDirs,
+			struct{ dir, category string }{filepath.Join(home, fileformat.LegacyScidVsPCDir, "data"), "User Databases"},
+			struct{ dir, category string }{filepath.Join(home, ".local", "share", fileformat.AppDirName, fileformat.DirDatabases), "User Databases"},
+			struct{ dir, category string }{filepath.Join(home, ".local", "share", fileformat.AppDirName, fileformat.DirPersonas), "Persona Databases"},
+			struct{ dir, category string }{filepath.Join(home, ".config", fileformat.AppDirName, fileformat.DirPersonas), "Persona Databases"},
+			struct{ dir, category string }{filepath.Join(home, fileformat.LegacyDotDirName, fileformat.DirPersonas), "Persona Databases"},
+		)
+	}
+	for _, ed := range extraDirs {
+		if fi, err := os.Stat(ed.dir); err == nil && fi.IsDir() {
+			entries, _ := os.ReadDir(ed.dir)
+			for _, e := range entries {
+				if !e.IsDir() && fileformat.IsScidIndexPath(e.Name()) {
+					full := filepath.Join(ed.dir, e.Name())
+					clean := fileformat.TrimScidExtensions(full)
+					if !seen[clean] {
+						seen[clean] = true
+						meta := InspectDatabase(clean, ed.category)
+						if meta.Exists {
+							results = append(results, meta)
 						}
 					}
 				}

@@ -556,3 +556,28 @@ engine {
 	discovered := engine.DiscoverScidEngines()
 	assert.NotEmpty(t, discovered)
 }
+
+func TestPickBestAvailableEngine(t *testing.T) {
+	_, ok := engine.PickBestAvailableEngine(nil)
+	assert.False(t, ok)
+
+	_, ok = engine.PickBestAvailableEngine([]engine.EngineConfig{
+		{Name: "MissingSF", Cmd: "stockfish", UCI: true, Available: false},
+		{Name: "NonUCI", Cmd: "xboard", UCI: false, Available: true},
+	})
+	assert.False(t, ok)
+
+	best, ok := engine.PickBestAvailableEngine([]engine.EngineConfig{
+		{Name: "Fruit", Cmd: "fruit", UCI: true, Available: true},
+		{Name: "Stockfish 17", Cmd: "/usr/bin/stockfish", UCI: true, Available: true},
+	})
+	assert.True(t, ok)
+	assert.Equal(t, "Stockfish 17", best.Name)
+
+	fallback, ok := engine.PickBestAvailableEngine([]engine.EngineConfig{
+		{Name: "Fruit", Cmd: "fruit", UCI: true, Available: true},
+		{Name: "Crafty", Cmd: "crafty", UCI: true, Available: true},
+	})
+	assert.True(t, ok)
+	assert.Equal(t, "Fruit", fallback.Name)
+}

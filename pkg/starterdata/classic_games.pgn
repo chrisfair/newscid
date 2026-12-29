@@ -1,0 +1,332 @@
+[Event "Paris Opera Game"]
+[Site "Paris FRA"]
+[Date "1858.??.??"]
+[Round "?"]
+[White "Morphy, Paul"]
+[Black "Duke Karl / Count Isouard"]
+[Result "1-0"]
+[ECO "C41"]
+[Opening "Philidor Defense"]
+
+1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7
+8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7
+14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0
+
+[Event "Immortal Game"]
+[Site "London ENG"]
+[Date "1851.06.21"]
+[Round "?"]
+[White "Anderssen, Adolf"]
+[Black "Kieseritzky, Lionel"]
+[Result "1-0"]
+[ECO "C33"]
+[Opening "King's Gambit Accepted"]
+
+1. e4 e5 2. f4 exf4 3. Bc4 Qh4+ 4. Kf1 b5 5. Bxb5 Nf6 6. Nf3 Qh6 7. d3 Nh5
+8. Nh4 Qg5 9. Nf5 c6 10. g4 Nf6 11. Rg1 cxb5 12. h4 Qg6 13. h5 Qg5 14. Qf3 Ng8
+15. Bxf4 Qf6 16. Nc3 Bc5 17. Nd5 Qxb2 18. Bd6 Bxg1 19. e5 Qxa1+ 20. Ke2 Na6
+21. Nxg7+ Kd8 22. Qf6+ Nxf6 23. Be7# 1-0
+
+[Event "Evergreen Game"]
+[Site "Berlin GER"]
+[Date "1852.??.??"]
+[Round "?"]
+[White "Anderssen, Adolf"]
+[Black "Dufresne, Jean"]
+[Result "1-0"]
+[ECO "C52"]
+[Opening "Evans Gambit"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. b4 Bxb4 5. c3 Ba5 6. d4 exd4 7. O-O d3
+8. Qb3 Qf6 9. e5 Qg6 10. Re1 Nge7 11. Ba3 b5 12. Qxb5 Rb8 13. Qa4 Bb6
+14. Nbd2 Bb7 15. Ne4 Qf5 16. Bxd3 Qh5 17. Nf6+ gxf6 18. exf6 Rg8 19. Rad1 Qxf3
+20. Rxe7+ Nxe7 21. Qxd7+ Kxd7 22. Bf5+ Ke8 23. Bd7+ Kf8 24. Bxe7# 1-0
+
+[Event "Hastings 1895"]
+[Site "Hastings ENG"]
+[Date "1895.08.17"]
+[Round "10"]
+[White "Steinitz, Wilhelm"]
+[Black "Von Bardeleben, Curt"]
+[Result "1-0"]
+[ECO "C54"]
+[Opening "Italian Game"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d4 exd4 6. cxd4 Bb4+ 7. Nc3 d5
+8. exd5 Nxd5 9. O-O Be6 10. Bg5 Be7 11. Bxd5 Bxd5 12. Nxd5 Qxd5 13. Bxe7 Nxe7
+14. Re1 f6 15. Qe2 Qd7 16. Rac1 c6 17. d5 cxd5 18. Nd4 Kf7 19. Ne6 Rhc8
+20. Qg4 g6 21. Ng5+ Ke8 22. Rxe7+ Kf8 23. Rf7+ Kg8 24. Rg7+ Kh8 25. Rxh7+ 1-0
+
+[Event "Amsterdam 1889"]
+[Site "Amsterdam NED"]
+[Date "1889.08.26"]
+[Round "1"]
+[White "Lasker, Emanuel"]
+[Black "Bauer, Johann Hermann"]
+[Result "1-0"]
+[ECO "A03"]
+[Opening "Bird's Opening"]
+
+1. f4 d5 2. e3 Nf6 3. b3 e6 4. Bb2 Be7 5. Bd3 b6 6. Nf3 Bb7 7. Nc3 Nbd7
+8. O-O O-O 9. Ne2 c5 10. Ng3 Qc7 11. Ne5 Nxe5 12. Bxe5 Qc6 13. Qe2 a6
+14. Nh5 Nxh5 15. Bxh7+ Kxh7 16. Qxh5+ Kg8 17. Bxg7 Kxg7 18. Qg4+ Kh7
+19. Rf3 e5 20. Rh3+ Qh6 21. Rxh6+ Kxh6 22. Qd7 1-0
+
+[Event "New York 1918"]
+[Site "New York, NY USA"]
+[Date "1918.10.23"]
+[Round "1"]
+[White "Capablanca, Jose Raul"]
+[Black "Marshall, Frank James"]
+[Result "1-0"]
+[ECO "C89"]
+[Opening "Ruy Lopez: Marshall Attack"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 O-O
+8. c3 d5 9. exd5 Nxd5 10. Nxe5 Nxe5 11. Rxe5 Nf6 12. Re1 Bd6 13. h3 Ng4
+14. Qf3 Qh4 15. d4 Nxf2 16. Re2 Bg4 17. hxg4 Bh2+ 18. Kf1 Bg3 19. Rxf2 Qh1+
+20. Ke2 Bxf2 21. Bd2 Bh4 22. Qh3 Rae8+ 23. Kd3 Qf1+ 24. Kc2 Bf2 25. Qf3 Qg1
+26. Bd5 c5 27. dxc5 Bxc5 28. b4 Bd6 29. a4 a5 30. axb5 axb4 31. Ra6 bxc3
+32. Nxc3 Bb4 33. b6 Bxc3 34. Bxc3 h6 35. b7 Re3 36. Bxf7+ 1-0
+
+[Event "Vienna 1910"]
+[Site "Vienna AUT"]
+[Date "1910.??.??"]
+[Round "?"]
+[White "Reti, Richard"]
+[Black "Tartakower, Savielly"]
+[Result "1-0"]
+[ECO "B15"]
+[Opening "Caro-Kann Defense"]
+
+1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 Nf6 5. Qd3 e5 6. dxe5 Qa5+ 7. Bd2 Qxe5
+8. O-O-O Nxe4 9. Qd8+ Kxd8 10. Bg5+ Kc7 11. Bd8# 1-0
+
+[Event "Match 1859"]
+[Site "London ENG"]
+[Date "1859.??.??"]
+[Round "?"]
+[White "Morphy, Paul"]
+[Black "Boden, Samuel"]
+[Result "1-0"]
+[ECO "C50"]
+[Opening "Italian Game"]
+
+1. e4 e5 2. Nf3 d6 3. d4 exd4 4. Qxd4 Bd7 5. Be3 Nc6 6. Qd2 Nf6 7. Nc3 Be7
+8. Bc4 O-O 9. O-O Ne5 10. Nxe5 dxe5 11. Rad1 Bd6 12. f4 exf4 13. Bxf4 Bxf4
+14. Qxf4 Qe7 15. Qxc7 Rac8 16. Rxd7 Qxd7 17. Qxd7 Nxd7 18. Bb3 Ne5 1-0
+
+[Event "New York 1956 (Game of the Century)"]
+[Site "New York, NY USA"]
+[Date "1956.10.17"]
+[Round "8"]
+[White "Byrne, Donald"]
+[Black "Fischer, Robert James"]
+[Result "0-1"]
+[ECO "D92"]
+[Opening "Grunfeld Defense"]
+
+1. Nf3 Nf6 2. c4 g6 3. Nc3 Bg7 4. d4 O-O 5. Bf4 d5 6. Qb3 dxc4 7. Qxc4 c6
+8. e4 Nbd7 9. Rd1 Nb6 10. Qc5 Bg4 11. Bg5 Na4 12. Qa3 Nxc3 13. bxc3 Nxe4
+14. Bxe7 Qb6 15. Bc4 Nxc3 16. Bc5 Rfe8+ 17. Kf1 Be6 18. Bxb6 Bxc4+ 19. Kg1 Ne2+
+20. Kf1 Nxd4+ 21. Kg1 Ne2+ 22. Kf1 Nc3+ 23. Kg1 axb6 24. Qb4 Ra4 25. Qxb6 Nxd1
+26. h3 Rxa2 27. Kh2 Nxf2 28. Re1 Rxe1 29. Qd8+ Bf8 30. Nxe1 Bd5 31. Nf3 Ne4
+32. Qb8 b5 33. h4 h5 34. Ne5 Kg7 35. Kg1 Bc5+ 36. Kf1 Ng3+ 37. Ke1 Bb4+
+38. Kd1 Bb3+ 39. Kc1 Ne2+ 40. Kb1 Nc3+ 41. Kc1 Rc2# 0-1
+
+[Event "Bled-Zagreb-Belgrade Candidates"]
+[Site "Bled YUG"]
+[Date "1959.09.18"]
+[Round "9"]
+[White "Tal, Mikhail"]
+[Black "Smyslov, Vasily"]
+[Result "1-0"]
+[ECO "B10"]
+[Opening "Caro-Kann Defense"]
+
+1. e4 c6 2. d3 d5 3. Nd2 e5 4. Ngf3 Nd7 5. d4 dxe4 6. Nxe4 exd4 7. Qxd4 Ngf6
+8. Bg5 Be7 9. O-O-O O-O 10. Nd6 Qa5 11. Bc4 b5 12. Bd2 Qa6 13. Nf5 Bd8
+14. Qh4 bxc4 15. Qg5 Nh5 16. Nh6+ Kh8 17. Qxh5 Qxa2 18. Bc3 Nf6 19. Qxf7 Qa1+
+20. Kd2 Qxd1+ 21. Rxd1 Rxf7 22. Nxf7+ Kg8 23. Nxd8 Bg4 24. Bxf6 1-0
+
+[Event "Leningrad 1960"]
+[Site "Leningrad URS"]
+[Date "1960.02.??"]
+[Round "12"]
+[White "Spassky, Boris"]
+[Black "Bronstein, David"]
+[Result "1-0"]
+[ECO "C36"]
+[Opening "King's Gambit Accepted"]
+
+1. e4 e5 2. f4 exf4 3. Nf3 d5 4. exd5 Bd6 5. Nc3 Ne7 6. d4 O-O 7. Bd3 Nd7
+8. O-O h6 9. Ne4 Nxd5 10. c4 Ne3 11. Bxe3 fxe3 12. c5 Be7 13. Bc2 Re8
+14. Qd3 e2 15. Nd6 Nf8 16. Nxf7 exf1=Q+ 17. Rxf1 Bf5 18. Qxf5 Qd7 19. Qf4 Bf6
+20. N3e5 Qe7 21. Bb3 Bxe5 22. Nxe5+ Kh7 23. Qe4+ 1-0
+
+[Event "World Championship 1972"]
+[Site "Reykjavik ISL"]
+[Date "1972.07.23"]
+[Round "6"]
+[White "Fischer, Robert James"]
+[Black "Spassky, Boris"]
+[Result "1-0"]
+[ECO "D59"]
+[Opening "Queen's Gambit Declined"]
+
+1. c4 e6 2. Nf3 d5 3. d4 Nf6 4. Nc3 Be7 5. Bg5 O-O 6. e3 h6 7. Bh4 b6
+8. cxd5 Nxd5 9. Bxe7 Qxe7 10. Nxd5 exd5 11. Rc1 Be6 12. Qa4 c5 13. Qa3 Rc8
+14. Bb5 a6 15. dxc5 bxc5 16. O-O Ra7 17. Be2 Nd7 18. Nd4 Qf8 19. Nxe6 fxe6
+20. e4 d4 21. f4 Qe7 22. e5 Rb8 23. Bc4 Kh8 24. Qh3 Nf8 25. b3 a5 26. f5 exf5
+27. Rxf5 Nh7 28. Rcf1 Qd8 29. Qg3 Re7 30. h4 Rbb7 31. e6 Rbc7 32. Qe5 Qe8
+33. a4 Qd8 34. R1f2 Qe8 35. R2f3 Qd8 36. Bd3 Qe8 37. Qe4 Nf6 38. Rxf6 gxf6
+39. Rxf6 Kg8 40. Bc4 Kh8 41. Qf4 1-0
+
+[Event "World Championship 1974 Candidates Final"]
+[Site "Moscow URS"]
+[Date "1974.09.18"]
+[Round "2"]
+[White "Karpov, Anatoly"]
+[Black "Korchnoi, Viktor"]
+[Result "1-0"]
+[ECO "B77"]
+[Opening "Sicilian Defense: Dragon"]
+
+1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6 6. Be3 Bg7 7. f3 Nc6
+8. Qd2 O-O 9. Bc4 Bd7 10. h4 Rc8 11. Bb3 Ne5 12. O-O-O Nc4 13. Bxc4 Rxc4
+14. h5 Nxh5 15. g4 Nf6 16. Nde2 Qa5 17. Bh6 Bxh6 18. Qxh6 Rfc8 19. Rd3 R4c5
+20. g5 Rxg5 21. Rd5 Rxd5 22. Nxd5 Re8 23. Nef4 Bc6 24. e5 Bxd5 25. exf6 exf6
+26. Qxh7+ Kf8 27. Qh8+ 1-0
+
+[Event "Wijk aan Zee 1999 (Kasparov's Immortal)"]
+[Site "Wijk aan Zee NED"]
+[Date "1999.01.20"]
+[Round "4"]
+[White "Kasparov, Garry"]
+[Black "Topalov, Veselin"]
+[Result "1-0"]
+[ECO "B07"]
+[Opening "Pirc Defense"]
+
+1. e4 d6 2. d4 Nf6 3. Nc3 g6 4. Be3 Bg7 5. Qd2 c6 6. f3 b5 7. Nge2 Nbd7
+8. Bh6 Bxh6 9. Qxh6 Bb7 10. a3 e5 11. O-O-O Qe7 12. Kb1 a6 13. Nc1 O-O-O
+14. Nb3 exd4 15. Rxd4 c5 16. Rd1 Nb6 17. g3 Kb8 18. Na5 Ba8 19. Bh3 d5
+20. Qf4+ Ka7 21. Rhe1 d4 22. Nd5 Nbxd5 23. exd5 Qd6 24. Rxd4 cxd4 25. Re7+ Kb6
+26. Qxd4+ Kxa5 27. b4+ Ka4 28. Qc3 Qxd5 29. Ra7 Bb7 30. Rxb7 Qc4 31. Qxf6 Kxa3
+32. Qxa6+ Kxb4 33. c3+ Kxc3 34. Qa1+ Kd2 35. Qb2+ Kd1 36. Bf1 Rd2 37. Rd7 Rxd7
+38. Bxc4 bxc4 39. Qxh8 Rd3 40. Qa8 c3 41. Qa4+ Ke1 42. f4 f5 43. Kc1 Rd2
+44. Qa7 1-0
+
+[Event "Wijk aan Zee 2000 (Model Game)"]
+[Site "London ENG"]
+[Date "2000.10.10"]
+[Round "2"]
+[White "Kramnik, Vladimir"]
+[Black "Kasparov, Garry"]
+[Result "0-1"]
+[ECO "D85"]
+[Opening "Grunfeld Defense"]
+
+1. d4 Nf6 2. c4 g6 3. Nc3 d5 4. cxd5 Nxd5 5. e4 Nxc3 6. bxc3 Bg7 7. Nf3 c5
+8. Be3 Qa5 9. Qd2 Nc6 10. Rb1 a6 11. Rc1 cxd4 12. cxd4 Qxd2+ 13. Kxd2 e6
+14. h4 O-O 15. e5 Rd8 16. h5 Nxe5 17. Nxe5 Bxe5 18. hxg6 hxg6 19. Rc4 b5
+20. Rc5 Bxd4 21. Bxd4 Rxd4+ 22. Ke3 Rd1 23. g4 Bb7 24. Rg1 Rad8 25. Rc7 R8d7
+26. Rxd7 Rxd7 27. Bd3 Bd5 28. a4 bxa4 29. Bxa6 Ra7 30. Bd3 a3 31. Ra1 a2
+32. Kd2 Ra3 33. Be2 Kg7 34. f4 Kf6 35. g5+ Kf5 36. Rf1 a1=Q 37. Bd3+ Rxd3+ 0-1
+
+[Event "World Championship 1985"]
+[Site "Moscow URS"]
+[Date "1985.10.15"]
+[Round "16"]
+[White "Karpov, Anatoly"]
+[Black "Kasparov, Garry"]
+[Result "0-1"]
+[ECO "B44"]
+[Opening "Sicilian Defense: Taimanov"]
+
+1. e4 c5 2. Nf3 e6 3. d4 cxd4 4. Nxd4 Nc6 5. Nb5 d6 6. c4 Nf6 7. N1c3 a6
+8. Na3 d5 9. cxd5 exd5 10. exd5 Nb4 11. Be2 Bc5 12. O-O O-O 13. Bf3 Bf5
+14. Bg5 Re8 15. Qd2 b5 16. Rad1 Nd3 17. Nab1 h6 18. Bh4 b4 19. Na4 Bd6
+20. Bg3 Rc8 21. b3 g5 22. Bxd6 Qxd6 23. g3 Nd7 24. Bg2 Qf6 25. a3 a5
+26. axb4 axb4 27. Qa2 Bg6 28. d6 g4 29. Qd2 Kg7 30. f3 Qxd6 31. fxg4 Qd4+
+32. Kh1 Nf6 33. Rf4 Ne4 34. Qxd3 Nf2+ 35. Rxf2 Bxd3 36. Rfd2 Qe3 37. Rxd3 Rc1
+38. Nb2 Qf2 39. Nd2 Rxd1+ 40. Nxd1 Re1+ 0-1
+
+[Event "New Orleans 1848 (Blindfold)"]
+[Site "New Orleans, LA USA"]
+[Date "1848.??.??"]
+[Round "?"]
+[White "Morphy, Paul"]
+[Black "Morphy, Alonzo"]
+[Result "0-1"]
+[ECO "C52"]
+[Opening "Evans Gambit"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. b4 Bxb4 5. c3 Ba5 6. d4 exd4 7. O-O d6
+8. cxd4 Bb6 9. Nc3 Bg4 10. Bb5 Bxf3 11. gxf3 Kf8 12. Be3 Nge7 13. Kh1 d5
+14. Rg1 h6 15. Qd2 Qd6 16. Rg2 Rd8 17. Rag1 Ng6 18. e5 Qe6 19. Ne2 Nce7
+20. Bd3 Rg8 21. f4 Nh4 22. Rg3 Nhf5 23. Rh3 Nxd4 24. Rhg3 Ndf5 25. Bxf5 Nxf5
+26. Bxb6 Nxg3+ 27. Rxg3 Qxb6 0-1
+
+[Event "AVRO 1938"]
+[Site "Netherlands NED"]
+[Date "1938.11.22"]
+[Round "11"]
+[White "Botvinnik, Mikhail"]
+[Black "Capablanca, Jose Raul"]
+[Result "1-0"]
+[ECO "E40"]
+[Opening "Nimzo-Indian Defense"]
+
+1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. e3 d5 5. a3 Bxc3+ 6. bxc3 c5 7. cxd5 exd5
+8. Bd3 O-O 9. Ne2 b6 10. O-O Ba6 11. Bxa6 Nxa6 12. Bb2 Qd7 13. a4 Rfe8
+14. Qd3 c4 15. Qc2 Nb8 16. Rae1 Nc6 17. Ng3 Na5 18. f3 Nb3 19. e4 Qxa4
+20. e5 Nd7 21. Qf2 g6 22. f4 f5 23. exf6 Nxf6 24. f5 Rxe1 25. Rxe1 Re8
+26. Re6 Rxe6 27. fxe6 Kg7 28. Qf4 Qe8 29. Qe5 Qe7 30. Ba3 Qxa3 31. Nh5+ gxh5
+32. Qg5+ Kf8 33. Qxf6+ Kg8 34. e7 Qc1+ 35. Kf2 Qc2+ 36. Kg3 Qd3+ 37. Kh4 Qe4+
+38. Kxh5 Qe2+ 39. Kh4 Qe4+ 40. g4 Qe1+ 41. Kh5 1-0
+
+[Event "St. Petersburg 1909"]
+[Site "St. Petersburg RUS"]
+[Date "1909.??.??"]
+[Round "1"]
+[White "Rubinstein, Akiva"]
+[Black "Lasker, Emanuel"]
+[Result "1-0"]
+[ECO "D32"]
+[Opening "Tarrasch Defense"]
+
+1. d4 d5 2. c4 e6 3. Nc3 c5 4. cxd5 exd5 5. Nf3 Nc6 6. g3 Nf6 7. Bg2 cxd4
+8. Nxd4 Qb6 9. Nxc6 bxc6 10. O-O Be7 11. Na4 Qb5 12. Be3 O-O 13. Rc1 Bg4
+14. f3 Be6 15. Bc5 Rfe8 16. Rf2 Nd7 17. Bxe7 Rxe7 18. Qd4 Ree8 19. Bf1 Rec8
+20. e3 Qb7 21. Nc5 Nxc5 22. Rxc5 Rc7 23. Rfc2 Qb6 24. b4 a6 25. Ra5 Rb8
+26. a3 Ra7 27. Rxc6 Qxc6 28. Qxa7 Ra8 29. Qc5 Qb7 30. Kf2 h5 31. Be2 g6
+32. Qd6 Qc8 33. Rc5 Qb7 34. h4 Kh7 35. Rc7 Qb8 36. Bd3 Kh6 37. Bxg6 1-0
+
+[Event "Legal Trap Classic"]
+[Site "Paris FRA"]
+[Date "1750.??.??"]
+[Round "?"]
+[White "Legal, Sire de"]
+[Black "Saint Brie"]
+[Result "1-0"]
+[ECO "C41"]
+[Opening "Philidor Defense"]
+
+1. e4 e5 2. Nf3 d6 3. Bc4 Bg4 4. Nc3 g6 5. Nxe5 Bxd1 6. Bxf7+ Ke7 7. Nd5# 1-0
+
+[Event "World Championship 2016 Tiebreak"]
+[Site "New York, NY USA"]
+[Date "2016.11.30"]
+[Round "4"]
+[White "Carlsen, Magnus"]
+[Black "Karjakin, Sergey"]
+[Result "0-1"]
+[ECO "B54"]
+[Opening "Sicilian Defense"]
+
+1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. f3 e5 6. Nb3 Be7 7. c4 O-O
+8. Be3 Be6 9. Nc3 Nbd7 10. Qd2 Rc8 11. Nd5 Bxd5 12. cxd5 Nb6 13. Na5 Qd7
+14. Be2 Bd8 15. O-O Nh5 16. Rfc1 Rxc1+ 17. Rxc1 Nf4 18. Bf1 f5 19. exf5 Qxf5
+20. Nxb7 Be7 21. Rc7 Nfxd5 22. Bxb6 Nxc7 23. Bxc7 Qd7 24. Qd5+ Kh8
+25. Bxd6 Rd8 26. Nxd8 Qxd8 27. Qxe5 Bxd6 28. Qe3 Qc7 29. g3 Bc5 0-1

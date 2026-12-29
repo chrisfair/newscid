@@ -8,7 +8,7 @@ import (
 // Build-time variables injected via -ldflags.
 var (
 	// Version is the current semantic version of NewScid.
-	Version = "2.3.0"
+	Version = "2.4.0"
 
 	// GitCommit is the git commit hash at build time.
 	GitCommit = "development"

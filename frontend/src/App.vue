@@ -2,6 +2,16 @@
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import MenuBar from './components/MenuBar.vue'
 import HeaderBar, { PieceSetOption, BoardThemeOption, DiscoveredDatabase } from './components/HeaderBar.vue'
+import StarterTopBar, { type StarterTab } from './components/StarterTopBar.vue'
+import StarterHomeView from './components/StarterHomeView.vue'
+import StarterDatabasesView, { type StarterDbSection } from './components/StarterDatabasesView.vue'
+import LivingBoardPlayBar from './components/LivingBoardPlayBar.vue'
+import {
+  handleDroppedFile,
+  saveGamePGNToPersonalDB,
+  ensureStarterWorkspaceReady,
+  type StarterBootstrapStatusView
+} from './utils/starterApi'
 import Chessboard from './components/Chessboard.vue'
 import MoveNotation, { FlatMove } from './components/MoveNotation.vue'
 import OpeningTree, { TreeData } from './components/OpeningTree.vue'
@@ -27,10 +37,12 @@ import {
   computeSquareControlHeatmap,
   computeSpyThreatOverlay,
   diagnoseGameForAcademyCoach,
+  getCoachHint,
   type AcademyPersonality,
   type SpyThreatInfo,
   type CoachReport,
-  type GameResultUpdate
+  type GameResultUpdate,
+  type CoachHintInfo
 } from './utils/academyApi'
 import DatabaseMaintenanceModal from './components/DatabaseMaintenanceModal.vue'
 import OnlineSyncModal from './components/OnlineSyncModal.vue'
@@ -89,7 +101,7 @@ import {
   type PanelId
 } from './utils/workspaceLayout'
 import { initUITheme, applyUITheme, toggleDarkLight, currentUITheme, UI_THEMES } from './utils/theme'
-import { Bot, Sparkles, Brain, Shield, Maximize2, Minimize2, AlertTriangle, Crosshair, ExternalLink, X, PanelRight } from '@lucide/vue'
+import { Bot, Sparkles, Brain, Shield, Maximize2, Minimize2, AlertTriangle, Crosshair, ExternalLink, X, PanelRight, UploadCloud } from '@lucide/vue'
 import { playerbot, persona, scid, tournament, imbalance, explainer, blundervault, scout } from '../wailsjs/go/models'
 
 // Import Wails backend bindings
@@ -168,8 +180,10 @@ import {
   EnsurePersonalUserDatabase,
   StartLivePortalWatcher,
   GetUserProfileStatus,
+  ImportPGNBatch,
+  ImportStandardDatabase,
 } from '../wailsjs/go/main/App'
-import { EventsOn, EventsOff, ClipboardSetText, ClipboardGetText, BrowserOpenURL } from '../wailsjs/runtime/runtime'
+import { EventsOn, EventsOff, ClipboardSetText, ClipboardGetText, BrowserOpenURL, OnFileDrop, OnFileDropOff } from '../wailsjs/runtime/runtime'
 
 const startingFEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
@@ -394,10 +408,18 @@ const academyInitialLessonId = ref<string | undefined>(undefined)
 
 // Active Academy Career Match + Post-Game Coach Report
 const activeCareerOpponent = ref<{ personality: AcademyPersonality; playerColor: 'white' | 'black' } | null>(null)
+const lastPlayedCareerOpponent = ref<{ personality: AcademyPersonality; playerColor: 'white' | 'black' } | null>(null)
 const careerBotThinking = ref(false)
 const careerStatusText = ref('')
 const careerCoachReport = ref<CoachReport | null>(null)
 const careerResultUpdate = ref<GameResultUpdate | null>(null)
+const blunderGuardEnabled = ref(true)
+const pendingBlunderWarning = ref<{ message: string; revertPly: number; resumeBot: boolean } | null>(null)
+const hintInfo = ref<CoachHintInfo | null>(null)
+const hintLoading = ref(false)
+const reviewLoading = ref(false)
+const savingPersonalGame = ref(false)
+const savedPersonalGameMessage = ref('')
 
 // PyChess Spy Mode & Square Control Heatmap
 const spyModeEnabled = ref(false)
@@ -443,10 +465,18 @@ async function refreshBoardOverlays(fen: string) {
 }
 
 async function startAcademyCareerGame(personality: AcademyPersonality, color: 'white' | 'black') {
+  if (interfaceMode.value === 'starter' && isStarterFullView.value) {
+    starterTab.value = 'play'
+    nextTick(() => updateResponsiveBoardSize())
+  }
   handleNewGame()
   activeCareerOpponent.value = { personality, playerColor: color }
+  lastPlayedCareerOpponent.value = { personality, playerColor: color }
   careerCoachReport.value = null
   careerResultUpdate.value = null
+  pendingBlunderWarning.value = null
+  hintInfo.value = null
+  savedPersonalGameMessage.value = ''
   flipped.value = color === 'black'
   gameTags.value = {
     ...gameTags.value,
@@ -468,7 +498,7 @@ async function triggerCareerOpponentMove() {
     const res = await getAcademyPersonalityMove(activeCareerOpponent.value.personality.id, currentFEN.value)
     if (res?.uci) {
       careerStatusText.value = res.commentary || `${activeCareerOpponent.value.personality.name} played ${res.san}`
-      await handleMove(res.uci)
+      await handleMove(res.uci, true)
     }
   } catch (e: any) {
     careerStatusText.value = e?.message || 'Opponent could not move'
@@ -493,6 +523,100 @@ async function finishCareerGame(outcome: 'win' | 'draw' | 'loss') {
     // ignore
   }
   activeCareerOpponent.value = null
+  pendingBlunderWarning.value = null
+}
+
+async function handleRequestHint() {
+  if (hintLoading.value) return
+  hintLoading.value = true
+  try {
+    hintInfo.value = await getCoachHint(currentFEN.value)
+  } catch (err: any) {
+    showDropToast('error', err?.message || 'Could not compute a hint for this position.')
+  } finally {
+    hintLoading.value = false
+  }
+}
+
+function handleTakebackMove() {
+  const targetPly = pendingBlunderWarning.value
+    ? pendingBlunderWarning.value.revertPly
+    : (() => {
+        if (currentPly.value <= 0) return 0
+        if (activeCareerOpponent.value) {
+          const isHumanTurn = (currentPly.value % 2 === 0 ? 'white' : 'black') === activeCareerOpponent.value.playerColor
+          if (isHumanTurn && currentPly.value >= 2) {
+            return currentPly.value - 2
+          }
+        }
+        return currentPly.value - 1
+      })()
+
+  pendingBlunderWarning.value = null
+  hintInfo.value = null
+  history.value = history.value.slice(0, targetPly + 1)
+  flatMoves.value = flatMoves.value.slice(0, targetPly)
+  currentPly.value = Math.max(0, history.value.length - 1)
+  const state = history.value[currentPly.value]
+  if (state) {
+    lastMove.value = state.lastMove
+    updateBoardState(state.fen)
+  }
+}
+
+async function handleAcceptBlunderMove() {
+  const resume = pendingBlunderWarning.value?.resumeBot
+  pendingBlunderWarning.value = null
+  if (resume && activeCareerOpponent.value && !careerBotThinking.value) {
+    await triggerCareerOpponentMove()
+  } else if (resume && activeSimulation.value && !isBotThinking.value) {
+    await triggerSimulatedOpponentMove()
+  }
+}
+
+async function handleReviewCurrentGame() {
+  if (reviewLoading.value || flatMoves.value.length < 4) return
+  reviewLoading.value = true
+  savedPersonalGameMessage.value = ''
+  try {
+    const pgn = buildCurrentGamePGN()
+    const color: 'white' | 'black' = flipped.value ? 'black' : 'white'
+    careerResultUpdate.value = null
+    careerCoachReport.value = await diagnoseGameForAcademyCoach(pgn, color)
+  } catch (err: any) {
+    showDropToast('error', err?.message || 'Could not generate coach review.')
+  } finally {
+    reviewLoading.value = false
+  }
+}
+
+async function handleSaveCurrentGameToPersonalDB() {
+  if (savingPersonalGame.value) return
+  savingPersonalGame.value = true
+  try {
+    const pgn = buildCurrentGamePGN()
+    const info = await saveGamePGNToPersonalDB(pgn)
+    savedPersonalGameMessage.value = `Saved to ${info.name} (${info.numGames} games).`
+    await handleRefreshDiscoveredDatabases()
+    await refreshDatabaseRolesStatus()
+    if (dbInfo.value?.basePath && info.basePath && dbInfo.value.basePath.replace(/\.(si4|sg4|sn4)$/i, '') === info.basePath.replace(/\.(si4|sg4|sn4)$/i, '')) {
+      dbInfo.value = { ...dbInfo.value, numGames: info.numGames }
+      totalGames.value = info.numGames
+      await refreshGames()
+    }
+  } catch (err: any) {
+    showDropToast('error', err?.message || 'Failed to save game to My_Games.')
+  } finally {
+    savingPersonalGame.value = false
+  }
+}
+
+async function handleRematch() {
+  if (!lastPlayedCareerOpponent.value) return
+  await startAcademyCareerGame(
+    lastPlayedCareerOpponent.value.personality,
+    lastPlayedCareerOpponent.value.playerColor
+  )
 }
 const showCyclicalDrillModal = ref(false)
 const showAdaptiveCoachModal = ref(false)
@@ -540,6 +664,7 @@ const appPreferences = ref<AppPreferencesModel>({
   blindfoldDefault: false,
   boardFlippedDefault: false,
   compactLayoutMode: 'auto',
+  interfaceMode: 'starter',
   leftColWidth: 520,
   bottomDrawerHeight: 220,
   bottomDrawerOpen: true,
@@ -559,6 +684,250 @@ const appPreferences = ref<AppPreferencesModel>({
 })
 
 const prefsInitialized = ref(false)
+const interfaceMode = ref<'starter' | 'pro'>('starter')
+const starterTab = ref<StarterTab>('home')
+const starterDbSection = ref<StarterDbSection>('library')
+const starterBootstrapStatus = ref<StarterBootstrapStatusView | null>(null)
+const isStarterFullView = computed(() => {
+  return interfaceMode.value === 'starter' && (starterTab.value === 'home' || starterTab.value === 'databases')
+})
+
+function openStarterDatabases(section: StarterDbSection = 'library') {
+  starterDbSection.value = section
+  starterTab.value = 'databases'
+}
+
+async function handleStarterDatabasesChanged(payload?: { openedPath?: string; summary?: string }) {
+  await handleRefreshDiscoveredDatabases()
+  await refreshDatabaseRolesStatus()
+  try {
+    const info = await GetDatabaseInfo()
+    if (info) {
+      dbInfo.value = info
+      totalGames.value = info.numGames
+      await refreshGames()
+    }
+  } catch {
+    // Active DB info refresh optional when no DB open
+  }
+  if (payload?.summary) {
+    showDropToast('success', payload.summary)
+  }
+}
+
+async function handleStarterOpenMyGames() {
+  await handleEnsurePersonalUserDatabase()
+  if (interfaceMode.value === 'starter' && isStarterFullView.value) {
+    starterTab.value = 'analyze'
+    nextTick(() => updateResponsiveBoardSize())
+  }
+}
+
+const isDraggingFile = ref(false)
+const dragDropToast = ref<{ kind: 'loading' | 'success' | 'error'; text: string } | null>(null)
+let dragDepth = 0
+let dragToastTimer: number | null = null
+let nativeFileDropActive = false
+
+function showDropToast(kind: 'loading' | 'success' | 'error', text: string, autoClearMs = 5000) {
+  if (dragToastTimer) {
+    window.clearTimeout(dragToastTimer)
+    dragToastTimer = null
+  }
+  dragDropToast.value = { kind, text }
+  if (kind !== 'loading' && autoClearMs > 0) {
+    dragToastTimer = window.setTimeout(() => {
+      dragDropToast.value = null
+      dragToastTimer = null
+    }, autoClearMs)
+  }
+}
+
+function setInterfaceMode(mode: 'starter' | 'pro') {
+  interfaceMode.value = mode
+  appPreferences.value.interfaceMode = mode
+  if (mode === 'starter') {
+    starterTab.value = 'home'
+  } else {
+    nextTick(() => updateResponsiveBoardSize())
+  }
+  schedulePersistUserConfig()
+}
+
+function handleStarterSelectTab(tab: StarterTab) {
+  starterTab.value = tab
+  if (tab === 'home') {
+    return
+  }
+  if (tab === 'play') {
+    nextTick(() => updateResponsiveBoardSize())
+    return
+  }
+  if (tab === 'learn') {
+    openAcademyHub('career')
+    return
+  }
+  if (tab === 'databases') {
+    starterTab.value = 'databases'
+    return
+  }
+  if (tab === 'analyze') {
+    if (dbInfo.value) {
+      bottomDrawerOpen.value = true
+    }
+    nextTick(() => updateResponsiveBoardSize())
+  }
+}
+
+async function handlePlayerGamesImported(payload: {
+  username: string
+  platform: 'lichess' | 'chesscom'
+  targetDbPath?: string
+  imported: number
+}) {
+  await handleRefreshDiscoveredDatabases()
+  await refreshDatabaseRolesStatus()
+  if (dbInfo.value?.basePath) {
+    await refreshGames()
+  }
+  showDropToast('success', `Imported ${payload.imported} games for ${payload.username}.`)
+}
+
+async function refreshAfterFileDrop(action: string) {
+  await handleRefreshDiscoveredDatabases()
+  if (action === 'imported_book') {
+    return
+  }
+  try {
+    const info = await GetDatabaseInfo()
+    if (info) {
+      dbInfo.value = info
+      totalGames.value = info.numGames
+      currentPage.value = 1
+      searchFilter.value = {}
+      await refreshGames()
+      if (gamesList.value.length > 0) {
+        await handleLoadGame(1)
+      }
+      bottomDrawerOpen.value = true
+    }
+  } catch {
+    // Database info refresh optional
+  }
+  await refreshDatabaseRolesStatus()
+  await publishCurrentWorkspaceState()
+  if (interfaceMode.value === 'starter' && starterTab.value === 'home') {
+    starterTab.value = 'analyze'
+  }
+  nextTick(() => updateResponsiveBoardSize())
+}
+
+async function handleNativeFileDrop(paths: string[]) {
+  isDraggingFile.value = false
+  dragDepth = 0
+  if (!paths || paths.length === 0) return
+
+  let lastResult: any = null
+  for (const p of paths) {
+    const trimmed = String(p || '').trim()
+    if (!trimmed) continue
+    const fileName = trimmed.split(/[\\/]/).pop() || trimmed
+    showDropToast('loading', `Importing ${fileName}...`, 0)
+    try {
+      const res = await handleDroppedFile(trimmed)
+      lastResult = res
+      await refreshAfterFileDrop(res.action)
+      showDropToast('success', res.summary)
+    } catch (err: any) {
+      showDropToast('error', err?.message || String(err), 7000)
+      return
+    }
+  }
+  if (lastResult?.summary) {
+    showDropToast('success', lastResult.summary)
+  }
+}
+
+function isFileDragEvent(e: DragEvent): boolean {
+  const types = e.dataTransfer?.types
+  if (!types) return false
+  return Array.from(types).includes('Files')
+}
+
+function handleWindowDragEnter(e: DragEvent) {
+  if (!isFileDragEvent(e)) return
+  e.preventDefault()
+  dragDepth += 1
+  isDraggingFile.value = true
+}
+
+function handleWindowDragOver(e: DragEvent) {
+  if (!isFileDragEvent(e)) return
+  e.preventDefault()
+  if (e.dataTransfer) {
+    e.dataTransfer.dropEffect = 'copy'
+  }
+  isDraggingFile.value = true
+}
+
+function handleWindowDragLeave(e: DragEvent) {
+  if (!isFileDragEvent(e)) return
+  e.preventDefault()
+  dragDepth = Math.max(0, dragDepth - 1)
+  if (dragDepth === 0) {
+    isDraggingFile.value = false
+  }
+}
+
+async function handleWindowDrop(e: DragEvent) {
+  if (!isFileDragEvent(e)) return
+  e.preventDefault()
+  isDraggingFile.value = false
+  dragDepth = 0
+
+  // Desktop Wails handles real filesystem paths via OnFileDrop; skip browser File fallback to avoid double import.
+  if (nativeFileDropActive) {
+    return
+  }
+
+  const files = Array.from(e.dataTransfer?.files || [])
+  if (files.length === 0) return
+
+  for (const file of files) {
+    const lower = file.name.toLowerCase()
+    if (!lower.endsWith('.pgn')) {
+      showDropToast('error', `In browser mode, drop .pgn files here (use the desktop app for .si4, .pgn.zst, .7z, .zip, and .bin).`, 7000)
+      continue
+    }
+    showDropToast('loading', `Importing ${file.name}...`, 0)
+    try {
+      const pgnText = await file.text()
+      if (dbInfo.value?.basePath && activeDbWritePolicy.value === 'editable') {
+        const stats = await ImportPGNBatch(pgnText)
+        await refreshAfterFileDrop('imported_pgn')
+        showDropToast('success', `Imported ${stats.imported} games into ${dbInfo.value.name}.`)
+      } else {
+        const baseName = file.name.replace(/\.pgn$/i, '') || 'Imported_PGN'
+        const res = await ImportStandardDatabase({
+          sourcePath: '',
+          pgnText,
+          archiveName: baseName,
+          importMode: 'original_only',
+          masterDbName: '',
+          userDbName: '',
+          setMasterAsRef: false,
+          setUserAsDefault: false,
+          openAfterImport: true,
+        } as any)
+        await refreshAfterFileDrop('imported_pgn')
+        showDropToast('success', `Imported ${res.originalGames} games into new database ${res.originalName}.`)
+      }
+    } catch (err: any) {
+      showDropToast('error', err?.message || String(err), 7000)
+    }
+  }
+}
+
 let persistConfigTimer: number | null = null
 const isUpdatingDbFromLocal = ref(false)
 const updatingDbPath = ref<string | null>(null)
@@ -580,6 +949,7 @@ function schedulePersistUserConfig() {
         blindfoldDefault: blindfoldMode.value,
         boardFlippedDefault: flipped.value,
         compactLayoutMode: compactModeOverride.value,
+        interfaceMode: interfaceMode.value,
         leftColWidth: leftColWidth.value,
         bottomDrawerHeight: bottomDrawerHeight.value,
         bottomDrawerOpen: bottomDrawerOpen.value,
@@ -1146,6 +1516,13 @@ const evalMate = computed(() => (evalInfo.value?.mateIn ? evalInfo.value.mateIn 
 
 const engineArrows = computed(() => {
   const arrows: { from: string; to: string; color: string; style?: 'solid' | 'dashed' }[] = []
+  if (hintInfo.value?.from && hintInfo.value?.to) {
+    arrows.push({
+      from: hintInfo.value.from,
+      to: hintInfo.value.to,
+      color: '#10b981'
+    })
+  }
   if (isAnalyzing.value && evalInfo.value?.bestMove && evalInfo.value.bestMove.length >= 4) {
     arrows.push({
       from: evalInfo.value.bestMove.slice(0, 2),
@@ -1558,6 +1935,8 @@ onMounted(async () => {
         if (cmpMode === 'auto' || cmpMode === 'compact' || cmpMode === 'full') {
           compactModeOverride.value = cmpMode
         }
+        const rawInterfaceMode = (prefs as any).interfaceMode
+        interfaceMode.value = rawInterfaceMode === 'pro' ? 'pro' : 'starter'
         if ((prefs as any).leftColWidth && (prefs as any).leftColWidth >= 240) {
           leftColWidth.value = (prefs as any).leftColWidth
         }
@@ -1575,6 +1954,15 @@ onMounted(async () => {
       // Ignore in test environment
     }
 
+    // Prepare zero-setup Classic Master Games, initial Reference DB, and auto-detect local UCI engine
+    if (windowStartupMode.value.mode === 'main') {
+      try {
+        starterBootstrapStatus.value = await ensureStarterWorkspaceReady()
+      } catch {
+        // Optional when running outside desktop backend
+      }
+    }
+
     // Load sets and themes
     pieceSets.value = (await GetPieceSets()) as PieceSetOption[]
     boardThemes.value = (await GetBoardThemes()) as BoardThemeOption[]
@@ -1589,6 +1977,8 @@ onMounted(async () => {
 
     if (appPreferences.value.defaultEngine) {
       selectedEngine.value = appPreferences.value.defaultEngine
+    } else if (starterBootstrapStatus.value?.engineName) {
+      selectedEngine.value = starterBootstrapStatus.value.engineName
     } else if (discoveredEngines.value.length > 0) {
       const firstAvailable = discoveredEngines.value.find(e => e.available)
       if (firstAvailable) {
@@ -1648,6 +2038,22 @@ onMounted(async () => {
         await handleOpenDiscoveredBase(autoBase)
       } catch (err) {
         console.warn('Could not auto-open database at startup:', err)
+      }
+    } else if (starterBootstrapStatus.value?.autoOpenedClassic) {
+      try {
+        const info = await GetDatabaseInfo()
+        if (info) {
+          dbInfo.value = info
+          totalGames.value = info.numGames
+          currentPage.value = 1
+          searchFilter.value = {}
+          await refreshGames()
+          if (gamesList.value.length > 0) {
+            await handleLoadGame(1)
+          }
+        }
+      } catch {
+        // Ignore if classic DB info cannot load in tests
       }
     }
     await refreshDatabaseRolesStatus()
@@ -1726,11 +2132,39 @@ onMounted(async () => {
   }
 
   window.addEventListener('keydown', handleKeydown)
+  window.addEventListener('dragenter', handleWindowDragEnter)
+  window.addEventListener('dragover', handleWindowDragOver)
+  window.addEventListener('dragleave', handleWindowDragLeave)
+  window.addEventListener('drop', handleWindowDrop)
+
+  const rt = (window as any)?.runtime
+  if (typeof OnFileDrop === 'function' && rt && typeof rt.OnFileDrop === 'function' && !rt.OnFileDrop.toString().includes('_useDropTarget')) {
+    nativeFileDropActive = true
+    OnFileDrop((_x: number, _y: number, paths: string[]) => {
+      handleNativeFileDrop(paths)
+    }, false)
+  }
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('resize', handleWindowResize)
+  window.removeEventListener('dragenter', handleWindowDragEnter)
+  window.removeEventListener('dragover', handleWindowDragOver)
+  window.removeEventListener('dragleave', handleWindowDragLeave)
+  window.removeEventListener('drop', handleWindowDrop)
+  if (nativeFileDropActive && typeof OnFileDropOff === 'function') {
+    try {
+      OnFileDropOff()
+    } catch {
+      // Ignore outside desktop runtime
+    }
+  }
+  nativeFileDropActive = false
+  if (dragToastTimer) {
+    window.clearTimeout(dragToastTimer)
+    dragToastTimer = null
+  }
   if (resizeObserver) {
     resizeObserver.disconnect()
     resizeObserver = null
@@ -1748,7 +2182,7 @@ watch([showExportGameModal, showGuessTheMoveModal, showTimeManagementModal], ([e
   }
 })
 
-watch([leftColWidth, bottomDrawerHeight, bottomDrawerOpen, userForcedBottomDrawer, effectiveCompact, showBottomGamesDrawer, showLeftEnginePanel, showLeftImbalancePanel, isAnalyzing, zenMode, showEvalBar, imbalanceReport, activeSimulation, isTheoreticalNovelty, blunderRadarAlert, () => workspacePanels.value.board?.mode], () => {
+watch([leftColWidth, bottomDrawerHeight, bottomDrawerOpen, userForcedBottomDrawer, effectiveCompact, showBottomGamesDrawer, showLeftEnginePanel, showLeftImbalancePanel, isAnalyzing, zenMode, showEvalBar, imbalanceReport, activeSimulation, isTheoreticalNovelty, blunderRadarAlert, pendingBlunderWarning, hintInfo, careerCoachReport, activeCareerOpponent, interfaceMode, () => workspacePanels.value.board?.mode], () => {
   nextTick(() => updateResponsiveBoardSize())
 })
 
@@ -1809,8 +2243,10 @@ async function updateBoardState(fen: string) {
   }
 }
 
-async function handleMove(moveInput: string) {
+async function handleMove(moveInput: string, isBotMove = false) {
   try {
+    hintInfo.value = null
+    pendingBlunderWarning.value = null
     const evalBefore = evalScore.value
     let moveSAN = moveInput
     try {
@@ -1854,10 +2290,34 @@ async function handleMove(moveInput: string) {
 
     await updateBoardState(nextState.fen)
 
-    // Blunder Radar evaluation check
+    // Blunder Guard (Starter Mode interactive takeback) / Blunder Radar (Pro Mode toast)
     const evalAfter = evalScore.value
     const swing = isWhite ? (evalBefore - evalAfter) : (evalAfter - evalBefore)
-    if (swing >= 200) {
+    if (!isBotMove && !nextState.isCheckmate && !nextState.isStalemate && interfaceMode.value === 'starter' && blunderGuardEnabled.value) {
+      let guardMessage = ''
+      if (swing >= 200) {
+        guardMessage = `Wait: that move drops ${(swing / 100).toFixed(1)} pawns.`
+      } else {
+        try {
+          const threat = await computeSpyThreatOverlay(nextState.fen)
+          if (threat?.hasThreat && (threat.severity === 'mate' || threat.severity === 'high')) {
+            guardMessage = threat.reason ? `Wait: ${threat.reason}` : 'Wait: your opponent has a sharp tactical reply.'
+          }
+        } catch {
+          // Optional overlay check
+        }
+      }
+      if (guardMessage) {
+        pendingBlunderWarning.value = {
+          message: guardMessage,
+          revertPly: Math.max(0, currentPly.value - 1),
+          resumeBot: Boolean(activeCareerOpponent.value || activeSimulation.value),
+        }
+        if (activeCareerOpponent.value || activeSimulation.value) {
+          return
+        }
+      }
+    } else if (swing >= 200) {
       triggerBlunderRadar(`Blunder Radar: Move dropped evaluation by ${(swing / 100).toFixed(1)} pawns!`)
     }
 
@@ -1899,6 +2359,8 @@ async function handleMove(moveInput: string) {
 
 function jumpToPly(ply: number) {
   if (ply < 0 || ply >= history.value.length) return
+  hintInfo.value = null
+  pendingBlunderWarning.value = null
   currentPly.value = ply
   const state = history.value[ply]
   lastMove.value = state.lastMove
@@ -2260,6 +2722,10 @@ async function handleOpenDiscoveredBase(path: string) {
     bottomDrawerOpen.value = true
     await refreshDatabaseRolesStatus()
     await publishCurrentWorkspaceState()
+    if (interfaceMode.value === 'starter' && isStarterFullView.value) {
+      starterTab.value = 'analyze'
+      nextTick(() => updateResponsiveBoardSize())
+    }
   } catch (err) {
     console.error('Failed to open database:', err)
     alert(`Failed to open database: ${err}`)
@@ -3965,8 +4431,23 @@ const commandPaletteItems = computed<CommandItem[]>(() => [
     <!-- MODE B: Main Multi-Panel Workspace (Docked + Floating + Multi-Screen)     -->
     <!-- ========================================================================= -->
     <template v-else>
-      <!-- Desktop Application Menu Bar (Reorganized & Scid vs. PC Parity) -->
+      <!-- Starter Mode Simplified Top Navigation -->
+      <StarterTopBar
+        v-if="interfaceMode === 'starter' && !zenMode"
+        :active-tab="starterTab"
+        :db-name="dbInfo?.name"
+        :total-games="dbInfo?.numGames"
+        :current-u-i-theme="currentUITheme"
+        :player-display-name="userProfileStatus?.displayName || (appPreferences as any).playerDisplayName"
+        @select-tab="handleStarterSelectTab"
+        @switch-to-pro="setInterfaceMode('pro')"
+        @toggle-dark-light="toggleDarkLight"
+        @open-getting-started="showGettingStartedWizardModal = true"
+      />
+
+      <!-- Desktop Application Menu Bar (Pro Workstation Mode) -->
       <MenuBar
+        v-if="interfaceMode === 'pro'"
         :db-name="dbInfo?.name"
         :default-db-name="dbRolesStatus?.defaultDbName"
         :is-active-default-db="dbRolesStatus?.isActiveDefault"
@@ -4077,11 +4558,12 @@ const commandPaletteItems = computed<CommandItem[]>(() => [
         @cyclical-drill="showCyclicalDrillModal = true"
         @adaptive-coach="showAdaptiveCoachModal = true"
         @open-workstation-manager="openWorkstationManagerModal"
+        @switch-to-starter-mode="setInterfaceMode('starter')"
       />
 
-      <!-- Top Header Bar (Auto-hidden in Compact / Small-Screen Mode to maximize board height) -->
+      <!-- Top Header Bar (Pro Workstation Mode; auto-hidden in Compact Mode) -->
       <HeaderBar
-        v-if="!zenMode && !effectiveCompact"
+        v-if="interfaceMode === 'pro' && !zenMode && !effectiveCompact"
         ref="headerBarRef"
         :db-name="dbInfo?.name"
         :active-db-path="dbInfo?.basePath"
@@ -4124,7 +4606,7 @@ const commandPaletteItems = computed<CommandItem[]>(() => [
 
       <!-- Non-Intrusive First-Time Player Onboarding Callout Banner -->
       <div
-        v-if="!zenMode && !onboardingBannerDismissed && userProfileStatus && !userProfileStatus.onboardingCompleted && !userProfileStatus.displayName"
+        v-if="!zenMode && !isStarterFullView && !onboardingBannerDismissed && userProfileStatus && !userProfileStatus.onboardingCompleted && !userProfileStatus.displayName"
         data-testid="onboarding-callout-banner"
         class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-gradient-to-r from-emerald-950/80 via-zinc-900 to-cyan-950/70 border-b border-emerald-500/30 text-xs shrink-0"
       >
@@ -4154,7 +4636,7 @@ const commandPaletteItems = computed<CommandItem[]>(() => [
 
       <!-- Multi-Game Tabbed Workspace Strip (Auto-hidden on compact screens when only 1 game tab is open) -->
       <div
-        v-if="!zenMode && (!effectiveCompact || openGameTabs.length > 1)"
+        v-if="!zenMode && !isStarterFullView && (!effectiveCompact || openGameTabs.length > 1)"
         class="workspace-tabs-bar flex items-center justify-between gap-1.5 px-3 py-1 bg-zinc-950 border-b border-zinc-800/80 text-xs overflow-x-auto select-none"
       >
         <div class="flex items-center gap-1.5 overflow-x-auto">
@@ -4205,15 +4687,73 @@ const commandPaletteItems = computed<CommandItem[]>(() => [
         </div>
       </div>
 
+      <!-- Starter Mode Home Lobby -->
+      <StarterHomeView
+        v-if="interfaceMode === 'starter' && starterTab === 'home'"
+        :db-name="dbInfo?.name"
+        :total-games="dbInfo?.numGames"
+        :player-display-name="userProfileStatus?.displayName || (appPreferences as any).playerDisplayName"
+        :lichess-username="appPreferences.lichessUsername"
+        :chess-com-username="appPreferences.chessComUsername"
+        :onboarding-completed="Boolean(userProfileStatus?.onboardingCompleted)"
+        :discovered-databases="discoveredDatabases"
+        :engine-name="starterBootstrapStatus?.engineName"
+        :using-built-in-coach="starterBootstrapStatus?.usingBuiltInCoach"
+        :classic-db-path="starterBootstrapStatus?.classicDbPath"
+        @resume-board="handleStarterSelectTab('analyze')"
+        @open-my-games="handleStarterOpenMyGames"
+        @open-getting-started="showGettingStartedWizardModal = true"
+        @open-academy="openAcademyHub"
+        @play-vs-engine="handlePlayVsEngine"
+        @open-portal="openPortalView"
+        @tactics-trainer="handleTacticsTrainer"
+        @endgame-trainer="showEndgameTrainerModal = true"
+        @opening-trainer="showOpeningTrainerModal = true"
+        @blunder-vault="showBlunderVaultModal = true"
+        @open-mega-catalog="openStarterDatabases('large-dbs')"
+        @open-twic="showTwicModal = true"
+        @open-local-d-b="handleOpenDB"
+        @import-p-g-n="handleImportPGN"
+        @open-database-hub="openStarterDatabases('library')"
+        @open-discovered-base="handleOpenDiscoveredBase"
+        @player-games-imported="handlePlayerGamesImported"
+        @switch-to-pro="setInterfaceMode('pro')"
+      />
+
+      <!-- Starter Mode Unified Databases & Import Hub -->
+      <StarterDatabasesView
+        v-if="interfaceMode === 'starter' && starterTab === 'databases'"
+        :initial-section="starterDbSection"
+        :roles-status="dbRolesStatus"
+        :discovered-databases="discoveredDatabases"
+        :db-name="dbInfo?.name"
+        :total-games="dbInfo?.numGames"
+        :lichess-username="appPreferences.lichessUsername"
+        :chess-com-username="appPreferences.chessComUsername"
+        @open-discovered-base="handleOpenDiscoveredBase"
+        @set-default-d-b="handleSetDefaultDatabase"
+        @set-reference-d-b="handleSetReferenceDatabase"
+        @open-my-games="handleStarterOpenMyGames"
+        @create-d-b="handleCreateDB"
+        @import-p-g-n="handleImportPGN"
+        @open-twic="showTwicModal = true"
+        @open-mega-catalog="showMegaDatabaseModal = true"
+        @open-advanced-hub="() => { setInterfaceMode('pro'); openDatabaseHubView() }"
+        @open-academy="openAcademyHub"
+        @resume-board="handleStarterSelectTab('analyze')"
+        @databases-changed="handleStarterDatabasesChanged"
+      />
+
       <!-- Main Workspace (Split Grid) -->
       <div
+        v-show="!isStarterFullView"
         ref="workspaceRef"
         class="workspace-grid flex-1 flex flex-col md:flex-row overflow-hidden p-1.5 md:p-2 gap-1 relative min-h-0"
       >
         <!-- Left Column: Auto-Sized Chessboard & Optional Docked Left Panels -->
         <div
           ref="leftColRef"
-          class="left-col flex flex-col items-center justify-start pt-1 gap-1.5 w-full md:w-auto shrink-0 md:h-full overflow-hidden"
+          class="left-col flex flex-col items-center justify-start pt-1 gap-1.5 w-full md:w-auto shrink-0 md:h-full overflow-y-auto overflow-x-hidden"
           :style="{ width: isMdScreen ? `${leftColWidth}px` : '100%' }"
         >
           <!-- Player Simulation Sparring Match Status -->
@@ -4315,7 +4855,45 @@ const commandPaletteItems = computed<CommandItem[]>(() => [
               :board-size="computedBoardSize"
               @move="handleMove"
             />
-            <!-- Board Vision (Spy Mode / Square Control Heatmap) & Career Status Strip -->
+            <!-- Starter Mode: Unified Living Board Play Bar -->
+            <LivingBoardPlayBar
+              v-if="interfaceMode === 'starter'"
+              :active-career-opponent="activeCareerOpponent"
+              :last-played-opponent="lastPlayedCareerOpponent"
+              :career-status-text="careerStatusText"
+              :career-bot-thinking="careerBotThinking"
+              :career-coach-report="careerCoachReport"
+              :career-result-update="careerResultUpdate"
+              :spy-mode-enabled="spyModeEnabled"
+              :spy-threat-reason="spyThreat?.reason"
+              :heatmap-enabled="heatmapEnabled"
+              :blunder-guard-enabled="blunderGuardEnabled"
+              :pending-blunder-warning="pendingBlunderWarning"
+              :hint-info="hintInfo"
+              :hint-loading="hintLoading"
+              :can-takeback="currentPly > 0"
+              :can-review-game="flatMoves.length >= 4"
+              :review-loading="reviewLoading"
+              :game-saved-message="savedPersonalGameMessage"
+              :saving-game="savingPersonalGame"
+              @start-career-game="startAcademyCareerGame"
+              @open-academy="openAcademyHub"
+              @request-hint="handleRequestHint"
+              @clear-hint="hintInfo = null"
+              @toggle-spy="spyModeEnabled = !spyModeEnabled"
+              @toggle-heatmap="heatmapEnabled = !heatmapEnabled"
+              @toggle-blunder-guard="blunderGuardEnabled = !blunderGuardEnabled"
+              @takeback="handleTakebackMove"
+              @accept-blunder-move="handleAcceptBlunderMove"
+              @finish-career-game="finishCareerGame"
+              @review-current-game="handleReviewCurrentGame"
+              @dismiss-coach-report="careerCoachReport = null"
+              @save-current-game-to-personal-d-b="handleSaveCurrentGameToPersonalDB"
+              @rematch="handleRematch"
+            />
+
+            <!-- Pro Mode: Board Vision (Spy Mode / Square Control Heatmap) & Career Status Strip -->
+            <template v-else>
             <div class="w-full mt-1.5 flex flex-wrap items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg bg-zinc-900/90 border border-zinc-800 text-[11px]">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <button
@@ -4417,6 +4995,7 @@ const commandPaletteItems = computed<CommandItem[]>(() => [
                 </button>
               </div>
             </div>
+            </template>
           </div>
           <div
             v-else
@@ -5702,5 +6281,42 @@ const commandPaletteItems = computed<CommandItem[]>(() => [
       @open-personas="() => { showGettingStartedWizardModal = false; showPersonaModal = true }"
       @open-mega-catalog="() => { showGettingStartedWizardModal = false; showMegaDatabaseModal = true }"
     />
+
+    <!-- Global Drag-and-Drop Overlay -->
+    <div
+      v-if="isDraggingFile"
+      data-testid="global-drop-overlay"
+      class="fixed inset-0 z-[100] bg-zinc-950/85 backdrop-blur-xs border-4 border-dashed border-emerald-500 flex flex-col items-center justify-center gap-3 p-6 text-center pointer-events-none"
+    >
+      <div class="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-emerald-300">
+        <UploadCloud class="w-9 h-9" />
+      </div>
+      <div class="text-xl font-bold text-zinc-100">Drop file to open or import</div>
+      <div class="text-sm text-zinc-300">
+        Supported formats: <span class="font-mono text-emerald-300">.si4, .pgn, .pgn.zst, .7z, .zip, .bin</span>
+      </div>
+    </div>
+
+    <!-- Global File Drop / Import Toast -->
+    <div
+      v-if="dragDropToast"
+      data-testid="global-drop-toast"
+      class="fixed bottom-4 right-4 z-[110] max-w-md rounded-xl border px-4 py-2.5 text-xs font-medium shadow-xl flex items-center gap-2.5"
+      :class="dragDropToast.kind === 'error'
+        ? 'bg-rose-950/95 border-rose-500/50 text-rose-100'
+        : dragDropToast.kind === 'loading'
+          ? 'bg-zinc-900/95 border-cyan-500/50 text-cyan-100'
+          : 'bg-emerald-950/95 border-emerald-500/50 text-emerald-100'"
+    >
+      <span class="truncate">{{ dragDropToast.text }}</span>
+      <button
+        v-if="dragDropToast.kind !== 'loading'"
+        type="button"
+        class="text-zinc-300 hover:text-white cursor-pointer shrink-0"
+        @click="dragDropToast = null"
+      >
+        <X class="w-3.5 h-3.5" />
+      </button>
+    </div>
   </div>
 </template>

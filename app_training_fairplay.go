@@ -19,6 +19,7 @@ import (
 	"newscid/pkg/stats"
 	"newscid/pkg/support"
 	"newscid/pkg/training"
+	"newscid/pkg/workstation"
 )
 
 // Piece Safety Scanner & Drill Module
@@ -283,8 +284,8 @@ func (a *App) FetchLichessDatabaseFeed(feedType string, limit int) ([]string, er
 // and imports the games into the active Scid database (or creates a new .si4 database if requested).
 func (a *App) ImportMegaDatabase(opts online.MegaImportOptions) (*online.MegaImportResult, error) {
 	client := online.NewMegaDatabaseClient()
-	home, _ := os.UserHomeDir()
-	userDBDir := filepath.Join(home, ".local", "share", fileformat.AppDirName, fileformat.DirDatabases)
+	dataRoot, _ := workstation.DefaultWorkstationDirs()
+	userDBDir := filepath.Join(dataRoot, fileformat.DirDatabases)
 	_ = os.MkdirAll(userDBDir, 0o755)
 
 	// Determine whether we need to create/open a new database first
@@ -344,12 +345,27 @@ func (a *App) ImportMegaDatabase(opts online.MegaImportOptions) (*online.MegaImp
 		return res, err
 	}
 
-	// If a native .si4 archive was extracted, open it automatically and protect it as sync_only!
-	if res != nil && res.DatabasePath != "" {
-		_, _ = a.SetDatabaseWritePolicy(res.DatabasePath, scid.WritePolicySyncOnly.String())
-		_, _ = a.OpenDatabase(res.DatabasePath)
-	} else if targetDB != nil && targetDB.BasePath != "" {
-		_, _ = a.SetDatabaseWritePolicy(targetDB.BasePath, scid.WritePolicySyncOnly.String())
+	// Determine final database path, protect it as sync_only, and auto-wire as Reference DB when requested or unset.
+	finalBasePath := ""
+	if res != nil && strings.TrimSpace(res.DatabasePath) != "" {
+		finalBasePath = normalizeScidBasePath(res.DatabasePath)
+		res.DatabasePath = finalBasePath
+		_, _ = a.SetDatabaseWritePolicy(finalBasePath, scid.WritePolicySyncOnly.String())
+		_, _ = a.OpenDatabase(finalBasePath)
+	} else if targetDB != nil && strings.TrimSpace(targetDB.BasePath) != "" {
+		finalBasePath = normalizeScidBasePath(targetDB.BasePath)
+		if res != nil {
+			res.DatabasePath = finalBasePath
+		}
+		_, _ = a.SetDatabaseWritePolicy(finalBasePath, scid.WritePolicySyncOnly.String())
+	}
+
+	if res != nil && !res.Cancelled && finalBasePath != "" {
+		prefs, _ := a.GetAppPreferences()
+		if opts.SetAsReference || prefs == nil || strings.TrimSpace(prefs.ReferenceDatabasePath) == "" {
+			_, _ = a.SetReferenceDatabase(finalBasePath, true)
+			res.AutoWiredAsReference = true
+		}
 	}
 	return res, nil
 }

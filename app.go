@@ -34,6 +34,7 @@ import (
 	"newscid/pkg/training"
 	"newscid/pkg/tree"
 	"newscid/pkg/version"
+	"newscid/pkg/workstation"
 )
 
 
@@ -919,17 +920,11 @@ func (a *App) ensureEngineLocked() error {
 		return nil
 	}
 	discovered := engine.DiscoverScidEngines()
-	var chosen string
-	for _, e := range discovered {
-		if e.Available && e.UCI {
-			chosen = e.Name
-			break
-		}
-	}
-	if chosen == "" {
+	best, ok := engine.PickBestAvailableEngine(discovered)
+	if !ok {
 		return fmt.Errorf("no UCI chess engine available on system")
 	}
-	return a.startEngineLocked(chosen)
+	return a.startEngineLocked(best.Name)
 }
 
 func (a *App) StopEngine() error {
@@ -1993,6 +1988,21 @@ func (a *App) ImportPlayerGames(opts online.ImportPlayerOptions) (*online.SyncRe
 	a.mu.Lock()
 	activeDB := a.db
 	a.mu.Unlock()
+
+	if opts.TargetMode == online.TargetDedicatedBase && strings.TrimSpace(opts.DedicatedPath) == "" {
+		rawName := strings.TrimSpace(opts.PlayerName)
+		if rawName == "" {
+			rawName = strings.TrimSpace(opts.LichessUsername)
+		}
+		if rawName == "" {
+			rawName = strings.TrimSpace(opts.ChessComUsername)
+		}
+		slug := fileformat.SanitizeFileName(rawName, "Player")
+		dataRoot, _ := workstation.DefaultWorkstationDirs()
+		dbDir := filepath.Join(dataRoot, fileformat.DirDatabases)
+		_ = os.MkdirAll(dbDir, 0o755)
+		opts.DedicatedPath = filepath.Join(dbDir, fmt.Sprintf("%s_Games", slug))
+	}
 
 	opts.ProgressFn = func(stage string, current, total int, message string) {
 		a.emitEvent("online:fetch-progress", map[string]interface{}{

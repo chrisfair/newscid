@@ -114,6 +114,8 @@ export function initWailsShim() {
       LogError(msg: string) {
         console.error('[Go Backend]', msg)
       },
+      OnFileDrop(_cb: (x: number, y: number, paths: string[]) => void, _useDropTarget: boolean) {},
+      OnFileDropOff() {},
     }
   }
 }
